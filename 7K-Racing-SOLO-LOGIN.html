@@ -2001,8 +2001,26 @@ function statoRate7Mostra(){
   });
   const aperte=righe.filter(({r})=>!statoRate7Saldata(r));
   const pagate=righe.filter(({r})=>statoRate7Saldata(r));
+  const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const cent=v=>v==null||v===''||!Number.isFinite(Number(v))?null:Math.round(Number(v)*100);
+  const scadute=aperte.filter(({r})=>cent(r.da_pagare)>0&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.data_scadenza||''))&&r.data_scadenza<oggi);
+  const prossime=aperte.filter(({r})=>cent(r.da_pagare)>0&&/^\d{4}-\d{2}-\d{2}$/.test(String(r.data_scadenza||''))&&r.data_scadenza>=oggi);
+  const parziali=aperte.filter(({r})=>cent(r.da_pagare)>0&&cent(r.versato)>0);
+  const somma=(campo,insieme=righe)=>{
+    const valori=insieme.map(({r})=>cent(r[campo]));
+    return valori.some(v=>v===null)?null:valori.reduce((a,b)=>a+b,0)/100;
+  };
+  if(role==='segreteria'&&righe.length){
+    const riepilogo=document.createElement('div');riepilogo.className='stack7';
+    for(const [label,valore] of [['Importo rate',somma('importo')],['Versato sulle rate',somma('versato')],['Residuo rate',somma('da_pagare')],['Residuo rate scadute',somma('da_pagare',scadute)]]){
+      const card=text('div','','stat7');card.append(text('span',label),text('strong',formatEuro(valore)));riepilogo.append(card);
+    }
+    box.append(text('h3',statoRate7Limitato?'Riepilogo parziale delle rate caricate':'Riepilogo delle rate registrate'),riepilogo);
+    box.append(text('p','Totali delle rate caricate, non delle quote senza rate né dei versamenti non associati. Le rate parziali possono essere anche scadute.','muted7'));
+    if(['importo','versato','da_pagare'].some(k=>somma(k)===null))box.append(text('p','Importi incompleti: il totale corrispondente non è disponibile.','atleta7-warning'));
+  }
   const barra=document.createElement('div');barra.className='statoRate7-archivio-barra';
-  for(const [vista,label,numero] of [['aperte','Rate da gestire',aperte.length],['archivio','Archivio rate pagate',pagate.length]]){
+  for(const [vista,label,numero] of [['aperte','Rate da gestire',aperte.length],['scadute','Scadute',scadute.length],['prossime','Prossime scadenze',prossime.length],['parziali','Parziali',parziali.length],['archivio','Archivio rate pagate',pagate.length]]){
     const btn=text('button',label+' ('+numero+')','statoRate7-archivio-tab'+(statoRate7Vista===vista?' statoRate7-archivio-attivo':''));
     btn.type='button';btn.setAttribute('aria-pressed',String(statoRate7Vista===vista));
     btn.onclick=()=>{statoRate7Vista=vista;statoRate7Mostra();};
@@ -2014,13 +2032,14 @@ function statoRate7Mostra(){
     ?'Qui trovi le rate completamente pagate. Restano registrate in Supabase e puoi consultarle in qualsiasi momento.'
     :'Qui vedi solo le rate da pagare, scadute, parzialmente pagate o da verificare. Le rate saldate sono nell’archivio.','muted7'));
   if(statoRate7Errore)box.append(text('p',statoRate7Errore,'atleta7-warning'));
-  const elenco=archivio?pagate:aperte;
+  const elenco=archivio?pagate:statoRate7Vista==='scadute'?scadute:statoRate7Vista==='prossime'?prossime:statoRate7Vista==='parziali'?parziali:aperte;
+  if(statoRate7Vista==='prossime'||statoRate7Vista==='scadute')elenco.sort((a,b)=>String(a.r.data_scadenza).localeCompare(String(b.r.data_scadenza))||a.nome.localeCompare(b.nome,'it'));
   const ricerca=$('search7').value.trim().toLocaleLowerCase('it');
   const trovate=ricerca?elenco.filter(x=>[x.nome,x.r.numero_rata,x.r.data_scadenza,x.r.stato].some(v=>String(v??'').toLocaleLowerCase('it').includes(ricerca))):elenco;
   $('count7').textContent=trovate.length+(archivio?' rate pagate in archivio':' rate da gestire')+(ricerca?' (filtro ricerca)':'');
   $('limitNotice7').textContent=statoRate7Limitato?'Attenzione: elenco limitato a 10.000 rate; per un quadro completo occorre verificare anche i dati non caricati.':'';
   if(!trovate.length){
-    box.append(text('p',ricerca?'Nessuna rata corrisponde alla ricerca.':(archivio?'Nessuna rata completamente pagata in archivio.':'Nessuna rata da gestire. Puoi consultare le rate saldate in «Archivio rate pagate». '),'muted7'));
+    box.append(text('p',ricerca?'Nessuna rata corrisponde alla ricerca.':(archivio?'Nessuna rata completamente pagata in archivio.':statoRate7Vista==='scadute'?'Nessuna rata scaduta con residuo.':statoRate7Vista==='prossime'?'Nessuna rata in prossima scadenza.':statoRate7Vista==='parziali'?'Nessuna rata parzialmente pagata.':'Nessuna rata da gestire. Puoi consultare le rate saldate in «Archivio rate pagate». '),'muted7'));
     return;
   }
   const table=document.createElement('table');table.className='dataTable7 statoRate7-table';
