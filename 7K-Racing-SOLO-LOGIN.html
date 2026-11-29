@@ -554,8 +554,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 <main class="appShell7">
  <div id="alert7" role="status" aria-live="polite" class="notice7 hide7"></div>
  <div class="panel7 safety7"><strong>Versione di sviluppo:</strong> questa pagina è separata dal sito principale. Ogni inserimento, modifica o eliminazione effettuata qui agisce però sul <strong>database reale</strong> di Supabase. Usare soltanto dati di test finché i moduli non sono stati collaudati. Non usare chiavi <code>service_role</code> o segrete.</div>
- <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><label>Password<input type="password" id="password7" required autocomplete="current-password"></label><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con le credenziali personali fornite dal club.</p></section>
- <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
+ <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><label>Password<input type="password" id="password7" required autocomplete="current-password"></label><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><div class="actions7" style="margin-top:14px"><button type="button" id="googleLogin7" style="min-height:44px;width:100%">Accedi con Google</button></div><p><a href="./reset-password.html">Hai dimenticato la password?</a></p><p class="muted7">Accesso riservato agli account autorizzati dal club. L’accesso Google non assegna automaticamente un ruolo.</p></section>
+ <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="refresh7">Aggiorna</button><a href="./reset-password.html" style="align-self:center">Reimposta password</a><button type="button" id="logout7">Esci</button></div></div></div>
  <div class="layout7"><aside class="sidebar7"><strong style="padding:8px;display:block">Menu club</strong><div id="nav7" class="navInner7"></div></aside><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Dashboard · Dati reali</h2><p class="muted7">Gli elenchi mostrano solo i dati che Supabase consente di leggere al tuo account. I contatori sono limitati ai record caricati.</p><div class="stack7" id="stats7"></div><p class="muted7" style="margin-top:18px">Seleziona una sezione dal menu. Le operazioni sono protette dalle regole RLS sul server; la schermata, da sola, non sostituisce tali regole.</p></section>
  <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Ricarica elenco</button></div><p id="moduleHelp7" class="muted7"></p>
@@ -3721,6 +3721,42 @@ function calendario7Stampa(allenamenti){
  w.document.open();w.document.write(body);w.document.close();w.focus();setTimeout(()=>{try{w.print();}catch{}},350);
 }
 
+const OAUTH_CALLBACK_7='https://alzimer24-sudo.github.io/7k-betakomoinen/7K-Racing-SOLO-LOGIN.html';
+const OAUTH_VERIFIER_7='7k_google_pkce_verifier_v1';
+function base64url7(bytes){return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+async function googleLogin7(){
+ const btn=$('googleLogin7');btn.disabled=true;
+ try{
+  if(location.origin+location.pathname!==OAUTH_CALLBACK_7)throw Error('Apri il sito ufficiale 7K Racing per accedere con Google.');
+  cfg=normalizeConfig(PUBLIC_SUPABASE_URL,PUBLIC_SUPABASE_KEY);
+  const verifier=base64url7(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge=base64url7(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))));
+  sessionStorage.setItem(OAUTH_VERIFIER_7,verifier);
+  const query=new URLSearchParams({provider:'google',redirect_to:OAUTH_CALLBACK_7,code_challenge:challenge,code_challenge_method:'s256'});
+  location.assign(cfg.url+'/auth/v1/authorize?'+query.toString());
+ }catch(e){sessionStorage.removeItem(OAUTH_VERIFIER_7);notify('Accesso Google non disponibile: '+e.message,'error');btn.disabled=false;}
+}
+async function googleCallback7(){
+ const query=new URLSearchParams(location.search);
+ if(!query.has('code')&&!query.has('error')&&!query.has('error_description'))return false;
+ const code=query.get('code'),verifier=sessionStorage.getItem(OAUTH_VERIFIER_7);
+ sessionStorage.removeItem(OAUTH_VERIFIER_7);
+ history.replaceState(null,'',location.pathname);
+ storeSession(null);role=null;
+ try{
+  if(!code||!verifier||location.origin+location.pathname!==OAUTH_CALLBACK_7)throw Error('Sessione Google non valida o scaduta. Riprova dal pulsante Accedi con Google.');
+  const answer=await rawReq('/auth/v1/token?grant_type=pkce',{method:'POST',body:{auth_code:code,code_verifier:verifier},auth:false});
+  if(!answer?.access_token||!answer?.refresh_token||!answer?.user?.id)throw Error('Sessione non valida.');
+  storeSession({access_token:answer.access_token,refresh_token:answer.refresh_token,user:answer.user,expires_at:Date.now()+1000*(answer.expires_in||3600)});
+  const user=await rawReq('/auth/v1/user');
+  if(user?.id!==session.user.id)throw Error('Identità non verificata.');
+  await loadProfile();await openSection('dashboard');notify('Accesso Google riuscito. Ruolo verificato su Supabase.','good');
+ }catch(e){
+  try{if(session?.access_token)await rawReq('/auth/v1/logout?scope=local',{method:'POST'});}catch{}
+  storeSession(null);role=null;show('app7',false);show('loginBox7',true);notify('Accesso Google non riuscito o account non autorizzato. Riprova oppure contatta la Segreteria.','error');
+ }
+ return true;
+}
 async function logIn(e){
  e.preventDefault();const btn=$('loginBtn7');btn.disabled=true;
  try{
@@ -3736,6 +3772,7 @@ async function logOut(){
  storeSession(null);role=null;rows7=[];lookups.clear();displayLookups.clear();show('app7',false);show('loginBox7');$('password7').value='';notify('Disconnessione effettuata.','good');
 }
 $('loginForm7').onsubmit=logIn;
+$('googleLogin7').onclick=()=>void googleLogin7();
 $('logout7').onclick=()=>void logOut();
 $('refresh7').onclick=async()=>{try{lookups.clear();displayLookups.clear();displayLookupsReady.clear();await openSection(section);notify('Dati aggiornati da Supabase.','good')}catch(e){notify(e.message,'error')}};
 $('reloadModule7').onclick=async()=>{lookups.clear();displayLookups.clear();displayLookupsReady.clear();if(section==='autista7')await apriAutista7();else if(section==='mio_atleta7')await apriMioAtleta7();else if(section==='allenatori_schede7')await allenatori7Carica();else if(section==='calendario_stagionale7')await calendario7Carica();else if(section==='invita_utenti7')await apriModuloInvito();else await loadModule(section)};
@@ -3744,6 +3781,7 @@ $('cancelForm7').onclick=()=>{$('createDetails7').open=false;void buildForm(sect
 $('search7').oninput=()=>{if(section==='allenatori_schede7')allenatori7Render();else if(section==='autisti_schede7')autisti7Render();else renderDataTable();};
 (async()=>{
  cfg=normalizeConfig(PUBLIC_SUPABASE_URL,PUBLIC_SUPABASE_KEY);
+ if(await googleCallback7())return;
  const existing=sessionStorage.getItem(SESSION_KEY);
  if(existing&&cfg){try{const s=JSON.parse(existing);if(s?.access_token){storeSession(s);await loadProfile();await openSection('dashboard')}}
   catch{storeSession(null);show('app7',false);show('loginBox7');notify('Sessione scaduta: effettua nuovamente l’accesso.','error')}
