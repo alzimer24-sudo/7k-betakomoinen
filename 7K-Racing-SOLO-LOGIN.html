@@ -2397,7 +2397,7 @@ function creaRigaScadenza7(riga={}){
  aggiornaTotaliRate7();
 }
 function trasportoNonPrevisto7(nome){return /^20 USCITE(?: PREISCRIZIONE)?$/i.test(String(nome||'').trim().replace(/\s+/g,' '));}
-function gruppoEditorSenzaTrasporto7(){return trasportoNonPrevisto7(formInputs.get('nome')?.value);}
+function gruppoEditorSenzaTrasporto7(){return trasportoNonPrevisto7(formInputs.get('nome')?.value)&&!String(formInputs.get('quota_trasporto')?.value??'').trim();}
 function aggiornaTotaliRate7(){
  const ed=editorRateGruppo7;if(!ed)return;
  const righe=[...ed.rows.children];
@@ -2553,10 +2553,10 @@ function controllaModelloGruppo7(dati,a){
  const {gruppo,piano}=dati;
  if(!gruppo)throw Error('Assegna prima un gruppo all’atleta e salva la scheda.');
  if(!piano.length)throw Error('Salva prima le scadenze delle rate nel Gruppo «'+gruppo.nome+'».');
- const senzaTrasporto=trasportoNonPrevisto7(gruppo.nome);
- if(senzaTrasporto && a.usa_trasporto===true)throw Error('Il pacchetto 20 uscite non prevede il trasporto stagionale. Verifica la scheda e le quote esistenti.');
- const corso=Number(gruppo.quota_corso),pulmino=senzaTrasporto?0:Number(gruppo.quota_trasporto);
- if(gruppo.quota_corso==null||(!senzaTrasporto&&gruppo.quota_trasporto==null)||![corso,pulmino].every(Number.isFinite)||corso<0||pulmino<0)
+ const trasportoNonConfigurato=trasportoNonPrevisto7(gruppo.nome)&&gruppo.quota_trasporto==null;
+ if(trasportoNonConfigurato && a.usa_trasporto===true)throw Error('Trasporto concordato individualmente: definisci il supplemento e le scadenze prima di generare o riallineare automaticamente le rate.');
+ const corso=Number(gruppo.quota_corso),pulmino=trasportoNonConfigurato?0:Number(gruppo.quota_trasporto);
+ if(gruppo.quota_corso==null||(!trasportoNonConfigurato&&gruppo.quota_trasporto==null)||![corso,pulmino].every(Number.isFinite)||corso<0||pulmino<0)
    throw Error('Completa prima quota corso e quota trasporto nel gruppo.');
  const atteso=cent7(corso+(a.usa_trasporto===true?pulmino:0));
  const somma=piano.reduce((s,r)=>s+cent7(a.usa_trasporto===true?r.importo_con_trasporto:r.importo_senza_trasporto),0);
@@ -3004,22 +3004,20 @@ async function saveRecord(event){
  const t=section;
  try{
   const payload=formData7(t);
-  if(t==='gruppi'&&trasportoNonPrevisto7(payload.nome??currentEdit?.nome)&&payload.quota_trasporto!=null)throw Error('Il pacchetto 20 uscite non prevede il trasporto stagionale. Lascia vuota la quota trasporto.');
-  if(t==='atleti'&&payload.usa_trasporto===true&&(!currentEdit?.usa_trasporto||payload.gruppo_id!==currentEdit.gruppo_id)){
-    const idGruppo=payload.gruppo_id??currentEdit?.gruppo_id;
-    const gruppo=idGruppo?(await fetchMatching7('gruppi',{id:'eq.'+idGruppo}))[0]:null;
-    if(!gruppo)throw Error('Impossibile verificare il gruppo per il trasporto stagionale.');
-    if(trasportoNonPrevisto7(gruppo.nome))throw Error('Il pacchetto 20 uscite non prevede il trasporto stagionale. Seleziona No.');
-  }
   if(t==='allenamenti' && ((currentEdit?.data||'')<calendario7Oggi() && !!currentEdit || (payload.data||'')<calendario7Oggi()))throw Error('Un allenamento passato non può essere inserito o modificato.');
   const rateDaSalvare=t==='gruppi'&&role==='segreteria'?leggiRateGruppo7():null;
   const trasportoModificato=t==='atleti'&&role==='segreteria'&&!!currentEdit?.id&&
     (currentEdit.usa_trasporto===true)!==(payload.usa_trasporto===true);
+  let trasportoManuale7=false;
   if(trasportoModificato){
     const precedente=await datiFinanzeAtleta7(currentEdit);
-    if(precedente.quota){
-      if(payload.gruppo_id!==currentEdit.gruppo_id)
-        throw Error('Per cambiare contemporaneamente gruppo e trasporto di un atleta con quote attive, verifica prima il piano economico.');
+    if(precedente.quote.length&&payload.gruppo_id!==currentEdit.gruppo_id)throw Error('Per cambiare contemporaneamente gruppo e trasporto di un atleta con quote attive, verifica prima il piano economico.');
+    if(trasportoNonPrevisto7(precedente.gruppo?.nome)&&precedente.gruppo.quota_trasporto==null){
+      if(precedente.quote.length){
+        if(!confirm('Trasporto gestito come eccezione individuale. Salvare la scelta senza modificare quote, rate o versamenti esistenti? Verifica poi gli importi concordati.'))return;
+        trasportoManuale7=true;
+      }
+    }else if(precedente.quota){
       verificaRiallineamento7(precedente,{...currentEdit,...payload});
     }else if(precedente.quote.length){
       throw Error('Sono già presenti quote manuali: controlla prima la situazione economica dell’atleta.');
@@ -3043,8 +3041,8 @@ async function saveRecord(event){
   if(!Array.isArray(changed)||changed.length===0)throw Error('Il database non ha restituito alcuna riga salvata. Controlla i permessi e i dati.');
   // Dopo il salvataggio di Trasporto Sì/No, riallinea le rate automatiche non pagate.
   // Se il riallineamento si interrompe, avvisa: mai confermare rate finché il piano non coincide.
-  let erroreRiallineamento=null;
-  if(trasportoModificato){
+  let erroreRiallineamento=trasportoManuale7?'Scelta individuale: importi esistenti lasciati invariati, da verificare manualmente.':null;
+  if(trasportoModificato&&!trasportoManuale7){
     try{
       const nuovoAtleta={...currentEdit,...changed[0]};
       const controllo=await datiFinanzeAtleta7(nuovoAtleta);
