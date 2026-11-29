@@ -1,0 +1,125 @@
+name: Build 7K Android
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build-7k-android.yml'
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Generate project
+        shell: bash
+        run: |
+          mkdir -p android-build/app/src/main/java/it/komoinen/racing android-build/app/src/main/res/drawable
+          cd android-build
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = '7K Mobile'
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+            namespace 'it.komoinen.racing'
+            compileSdk 35
+            defaultConfig {
+              minSdk 23
+              targetSdk 34
+              versionCode 1
+              versionName '1.0-beta'
+            }
+            flavorDimensions 'area'
+            productFlavors {
+              segreteria { dimension 'area'; applicationId 'it.komoinen.racing.segreteria'; resValue 'string','app_name','7K Segreteria'; buildConfigField 'String','AREA','"segreteria"' }
+              coach { dimension 'area'; applicationId 'it.komoinen.racing.coach'; resValue 'string','app_name','7K Coach'; buildConfigField 'String','AREA','"coach"' }
+              club { dimension 'area'; applicationId 'it.komoinen.racing.club'; resValue 'string','app_name','7K Club'; buildConfigField 'String','AREA','"club"' }
+            }
+            buildFeatures { buildConfig true }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+          <uses-permission android:name="android.permission.INTERNET"/>
+          <application android:label="@string/app_name" android:icon="@drawable/app_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false" android:allowBackup="false">
+          <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
+          </application></manifest>
+          EOF
+          for area in segreteria coach club; do
+            mkdir -p "app/src/$area/res/drawable"
+            case "$area" in segreteria) color='#243c65';; coach) color='#bc1732';; club) color='#195b45';; esac
+            cat > "app/src/$area/res/drawable/app_icon.xml" <<EOF
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="512" android:viewportHeight="512"><path android:fillColor="$color" android:pathData="M0,0H512V512H0Z"/><path android:fillColor="#ffffff" android:pathData="M100,150H258V181L179,360H132L209,193H100Z M270,150H314V233L378,150H430L349,249L435,360H379L314,273V360H270Z"/></vector>
+          EOF
+          done
+          cat > app/src/main/java/it/komoinen/racing/MainActivity.java <<'EOF'
+          package it.komoinen.racing;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.webkit.*;
+          public class MainActivity extends Activity {
+            private WebView web;
+            private ValueCallback<Uri[]> chooser;
+            private static final String HOME="https://alzimer24-sudo.github.io/7k-betakomoinen/7K-Racing-SOLO-LOGIN.html?app="+BuildConfig.AREA;
+            private boolean internal(Uri u){
+              return "https".equals(u.getScheme()) && "alzimer24-sudo.github.io".equals(u.getHost()) && "/7k-betakomoinen/7K-Racing-SOLO-LOGIN.html".equals(u.getPath()) && BuildConfig.AREA.equals(u.getQueryParameter("app"));
+            }
+            private boolean navigate(Uri u){
+              if(internal(u)) return false;
+              if("https".equals(u.getScheme()))try{startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}
+              return true;
+            }
+            @Override protected void onCreate(Bundle b){
+              super.onCreate(b);web=new WebView(this);setContentView(web);
+              WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER);
+              web.setWebViewClient(new WebViewClient(){
+                @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return r.isForMainFrame()&&navigate(r.getUrl());}
+                @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return navigate(Uri.parse(u));}
+              });
+              web.setWebChromeClient(new WebChromeClient(){
+                @Override public boolean onShowFileChooser(WebView v,ValueCallback<Uri[]> cb,FileChooserParams p){
+                  if(chooser!=null)chooser.onReceiveValue(null);chooser=cb;
+                  try{startActivityForResult(p.createIntent(),71);}catch(Exception e){chooser.onReceiveValue(null);chooser=null;}return true;
+                }
+              });
+              if(b==null||web.restoreState(b)==null)web.loadUrl(HOME);
+            }
+            @Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==71&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));chooser=null;}}
+            @Override protected void onSaveInstanceState(Bundle b){web.saveState(b);super.onSaveInstanceState(b);}
+            @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
+            @Override protected void onDestroy(){if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}if(web!=null)web.destroy();super.onDestroy();}
+          }
+          EOF
+      - name: Build and verify APKs
+        working-directory: android-build
+        run: |
+          gradle --no-daemon :app:assembleDebug
+          mkdir -p ../apk-output
+          for area in segreteria coach club; do
+            case "$area" in segreteria) name=Segreteria;; coach) name=Coach;; club) name=Club;; esac
+            cp "app/build/outputs/apk/$area/debug/app-$area-debug.apk" "../apk-output/7K-$name.apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "../apk-output/7K-$name.apk"
+          done
+          cd ../apk-output && sha256sum *.apk > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 7K-Android-APK
+          path: apk-output/
+          if-no-files-found: error
