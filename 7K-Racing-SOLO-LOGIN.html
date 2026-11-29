@@ -1839,7 +1839,7 @@ function moduleAdvice(t){
  presenze_allenamenti:'Segreteria e allenatori registrano presenze negli allenamenti consentiti. La compatibilità fra gruppo dell’allenamento e atleta viene controllata dal database.',
  prenotazioni_pulmini:'Per i genitori le nuove prenotazioni sono inserite come “attesa”. La conferma del posto e la promozione dalla lista d’attesa richiedono controlli sulla capienza lato database da verificare.',
  certificati_medici:'Si inseriscono soltanto scadenza e note. Non caricare immagini o documenti medici in questo modulo.',
- materiali:'Si registrano link HTTPS a materiali, documenti e video. Non viene eseguito l’upload dei file su Supabase Storage.',
+ materiali:'I video caricati dall’allenatore sono privati e si aprono tramite un collegamento temporaneo. I materiali precedenti restano consultabili.',
  comunicazioni:'Le comunicazioni vengono salvate sul database; non partono notifiche push, WhatsApp, SMS o email automatiche.',
  letture_comunicazioni:'Registra una conferma di lettura per una comunicazione visibile al tuo account, se consentito dalle policy.',
   'anagrafica_genitori':'Inserisci i recapiti dei genitori anche senza account. Questo modulo NON crea accessi e non invia email. I dati sono visibili solo alla Segreteria.',
@@ -2082,6 +2082,103 @@ function statoRate7Mostra(){
   table.append(tbody);box.append(table);
 }
 
+// Area allenatore: moduli dedicati, senza colonne economiche o modifica delle adesioni.
+function coachInput7(form,label,type,required=true){
+ const l=text('label',label),c=document.createElement(type==='textarea'?'textarea':type==='select'?'select':'input');
+ if(c.tagName==='INPUT')c.type=type;c.required=required;l.append(c);form.append(l);return c;
+}
+function coachOption7(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o)}
+function coachSubmit7(form,label,handler){
+ const b=text('button',label);b.type='submit';form.append(b);
+ form.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;b.disabled=true;try{await handler();}catch(err){notify(err.message,'error');}finally{b.disabled=false;}};
+}
+function coachForm7(root,title){
+ const details=document.createElement('details');details.open=true;details.append(text('summary',title));
+ const f=document.createElement('form');f.className='grid7';details.append(f);root.append(details);return f;
+}
+function videoPath7(path){return String(path).split('/').map(encodeURIComponent).join('/')}
+async function guardaVideo7(path,button){
+ try{
+  await ensureFresh();
+  const result=await rawReq('/storage/v1/object/sign/video-7k/'+videoPath7(path),{method:'POST',body:{expiresIn:120}});
+  const signed=result?.signedURL||result?.signedUrl;
+  if(!signed)throw Error('Link temporaneo non disponibile.');
+  const u=new URL(signed.startsWith('/object/')?'/storage/v1'+signed:signed,cfg.url);
+  if(u.origin!==cfg.url)throw Error('Indirizzo video non valido.');
+  const v=document.createElement('video');v.controls=true;v.playsInline=true;v.preload='metadata';v.style.maxWidth='100%';v.style.width='480px';v.src=u.href;
+  button.replaceWith(v);
+ }catch(e){notify('Video: '+e.message,'error');button.disabled=false;}
+}
+async function coachModule7(key,id){
+ const root=$('table7');root.replaceChildren();$('count7').textContent='Caricamento…';$('limitNotice7').textContent='';
+ show('createDetails7',false);$('search7').closest('label').style.display='none';
+ const labels={uscite:'Trasferte e pulmino',comunicazioni:'Comunicazioni',materiali:'Tecnica e video'};
+ $('moduleName7').textContent=labels[key];$('moduleHelp7').textContent=key==='uscite'?'Inserisci trasferte della stagione assegnata e consulta adesioni e pulmino dei tuoi atleti.':key==='comunicazioni'?'Pubblica avvisi per un tuo gruppo.':'Carica un file video privato per un tuo gruppo.';
+ try{
+  const [ag,aa,groups,seasons,ath,records]=await Promise.all([fetchTable('allenatori_gruppi',500),fetchTable('allenatori_atleti',500),fetchTable('gruppi',500),fetchTable('stagioni',500),fetchTable('atleti',500),fetchTable(key,500)]);
+  if(id!==loadSerial||section!==key||role!=='allenatore')return;
+  const gids=new Set(ag.filter(x=>x.allenatore_id===session.user.id).map(x=>x.gruppo_id));
+  const aids=new Set(aa.filter(x=>x.allenatore_id===session.user.id).map(x=>x.atleta_id));
+  const miei=ath.filter(x=>gids.has(x.gruppo_id)||aids.has(x.id));
+  const active=new Set(seasons.filter(x=>!x.archiviata).map(x=>x.id));
+  const own=groups.filter(g=>gids.has(g.id)&&active.has(g.stagione_id));
+  const seasonIds=new Set(own.map(g=>g.stagione_id));
+  if(!own.length)root.append(text('p','Per inserire nuovi contenuti serve almeno un gruppo attivo assegnato dalla Segreteria.'));
+  if(own.length&&key==='uscite'){
+   const f=coachForm7(root,'＋ Nuova trasferta');
+   const st=coachInput7(f,'Stagione','select');for(const z of seasons.filter(z=>seasonIds.has(z.id)))coachOption7(st,z.id,z.nome);
+   const titolo=coachInput7(f,'Titolo','text'),data=coachInput7(f,'Data','date'),luogo=coachInput7(f,'Luogo','text'),ritrovo=coachInput7(f,'Ora ritrovo','time',false),partenza=coachInput7(f,'Ora partenza','time',false),punto=coachInput7(f,'Punto ritrovo','text',false),note=coachInput7(f,'Note','textarea',false);
+   coachSubmit7(f,'Salva trasferta',async()=>{await rest('uscite',{method:'POST',body:{stagione_id:st.value,titolo:titolo.value.trim(),data_uscita:data.value,luogo:luogo.value.trim(),ora_ritrovo:ritrovo.value||null,ora_partenza:partenza.value||null,punto_ritrovo:punto.value.trim()||null,note:note.value.trim()||null}});notify('Trasferta inserita.','good');await openSection(key);});
+  }
+  if(own.length&&key==='comunicazioni'){
+   const f=coachForm7(root,'＋ Nuova comunicazione'),g=coachInput7(f,'Gruppo destinatario','select');for(const x of own)coachOption7(g,x.id,x.nome);
+   const titolo=coachInput7(f,'Titolo','text'),msg=coachInput7(f,'Messaggio','textarea');
+   coachSubmit7(f,'Pubblica comunicazione',async()=>{const x=own.find(x=>x.id===g.value);if(!x)throw Error('Gruppo non valido.');await rest('comunicazioni',{method:'POST',body:{stagione_id:x.stagione_id,gruppo_id:x.id,titolo:titolo.value.trim(),messaggio:msg.value.trim(),destinatari:'tutti'}});notify('Comunicazione pubblicata nel gruppo.','good');await openSection(key);});
+  }
+  if(own.length&&key==='materiali'){
+   const f=coachForm7(root,'＋ Carica video'),g=coachInput7(f,'Gruppo destinatario','select');for(const x of own)coachOption7(g,x.id,x.nome);
+   const titolo=coachInput7(f,'Titolo','text'),desc=coachInput7(f,'Descrizione','textarea',false),file=coachInput7(f,'File video (massimo 50 MB)','file');
+   file.accept='video/mp4,video/quicktime,video/webm,video/x-m4v,video/mpeg';
+   coachSubmit7(f,'Carica e pubblica video',async()=>{
+    const x=own.find(x=>x.id===g.value),v=file.files[0];if(!x||!v)throw Error('Seleziona gruppo e file.');
+    const types={'video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm','video/x-m4v':'m4v','video/mpeg':'mpeg'};
+    if(!types[v.type])throw Error('Formato non supportato. Usa MP4, MOV, WEBM, M4V o MPEG.');
+    if(!v.size||v.size>52428800)throw Error('Il file deve essere maggiore di 0 e non superare 50 MB.');
+    await ensureFresh();const path=session.user.id+'/'+x.id+'/'+crypto.randomUUID()+'.'+types[v.type];
+    const data=new FormData();data.append('cacheControl','3600');data.append('',v,v.name);
+    notify('Caricamento video in corso…');
+    const response=await fetch(cfg.url+'/storage/v1/object/video-7k/'+videoPath7(path),{method:'POST',headers:{apikey:cfg.key,Authorization:'Bearer '+session.access_token,'x-upsert':'false'},body:data});
+    if(!response.ok){const e=await response.json().catch(()=>({}));throw Error(e.message||e.error||'Caricamento non riuscito: '+response.status);}
+    try{await rest('materiali',{method:'POST',body:{stagione_id:x.stagione_id,gruppo_id:x.id,titolo:titolo.value.trim(),descrizione:desc.value.trim()||null,tipo:'video',file_path:path,url:cfg.url+'/storage/v1/object/authenticated/video-7k/'+path}});}
+    catch(e){throw Error('Video caricato ma non pubblicato: '+e.message);}
+    notify('Video pubblicato nel gruppo.','good');await openSection(key);
+   });
+  }
+  const list=text('div','');root.append(list);
+  if(key==='uscite'){
+   const risposte=await rest('adesioni_uscite_extra',{filter:readQuery({select:'uscita_id,atleta_id,risposta,usa_trasporto',limit:'1000'})});
+   if(id!==loadSerial||section!==key)return;
+   for(const u of [...records].sort((a,b)=>b.data_uscita.localeCompare(a.data_uscita))){
+    const d=document.createElement('details');d.append(text('summary',u.data_uscita+' · '+u.titolo));
+    d.append(text('p',u.luogo||''));const by=new Map(risposte.filter(x=>x.uscita_id===u.id).map(x=>[x.atleta_id,x]));
+    const tbl=document.createElement('table');tbl.className='dataTable7';const head=document.createElement('thead'),hr=document.createElement('tr');for(const h of ['Atleta','Adesione','Pulmino'])hr.append(text('th',h));head.append(hr);tbl.append(head);const body=document.createElement('tbody');
+    for(const a of miei.filter(a=>a.stagione_id===u.stagione_id).sort((a,b)=>formatLabel('atleti',a).localeCompare(formatLabel('atleti',b),'it'))){
+      const rr=by.get(a.id),tr=document.createElement('tr'),ok=rr?.risposta==='partecipo';tr.append(text('td',formatLabel('atleti',a)),text('td',ok?'Partecipa':rr?.risposta==='non_partecipo'?'Non partecipa':'In attesa'),text('td',ok?(rr.usa_trasporto===true?'Sì':'No'):'—'));body.append(tr);
+    }
+    tbl.append(body);d.append(tbl);if(!body.children.length)d.append(text('p','Nessun atleta assegnato per questa stagione.'));list.append(d);
+   }
+  }else{
+   for(const x of [...records].sort((a,b)=>String(b.pubblicata_il||b.creato_il).localeCompare(String(a.pubblicata_il||a.creato_il)))){
+    const card=text('section','','stat7');card.append(text('strong',x.titolo),text('p',key==='comunicazioni'?x.messaggio:x.descrizione||''));
+    if(key==='materiali'&&x.file_path){const b=text('button','▶ Guarda video');b.type='button';b.onclick=()=>{b.disabled=true;void guardaVideo7(x.file_path,b)};card.append(b);}
+    else if(key==='materiali'&&/^https:\/\//i.test(x.url||'')){const a=text('a','Apri materiale esistente');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
+    list.append(card);
+   }
+  }
+  $('count7').textContent=records.length+' record';
+  if(!records.length)list.append(text('p','Nessun contenuto disponibile.'));
+ }catch(e){if(id!==loadSerial)return;$('count7').textContent='Errore caricamento';notify(e.message,'error');}
+}
 async function loadModule(key){
  const id=++loadSerial;const m=SCHEMA[key];if(!m)return;
  $('moduleGroup7').textContent=m.group;
@@ -2090,6 +2187,7 @@ async function loadModule(key){
  $('moduleHelp7').textContent=(role==='segreteria'&&ALLENAMENTI_SOTTOSEZIONI7.includes(key)
   ?m.label+' · ':'')+moduleAdvice(key);
  
+if(role==='allenatore'&&['uscite','comunicazioni','materiali'].includes(key)){await coachModule7(key,id);return;}
 if(key==='atleti'&&role==='allenatore'){
   show('createDetails7',false);$('table7').replaceChildren();$('count7').textContent='Caricamento…';$('limitNotice7').textContent='';
   $('moduleName7').textContent='I miei atleti';$('moduleHelp7').textContent='Solo nome e cognome degli atleti assegnati.';
@@ -2283,7 +2381,8 @@ if(t==='atleti'&&role==='segreteria'&&f.nome==='nome'){
  flag.onchange=()=>void invitiAtleti7Segna(rec,flag);
  riga.append(flag,text('span',String(rec.nome||'')));td.replaceChildren(riga);
 }
-if(t==='materiali' && f.nome==='url'){   const videoUrl=String(rec[f.nome]??'');   if(videoUrl.startsWith('https://')){     const link=document.createElement('a');     link.href=videoUrl;     link.target='_blank';     link.rel='noopener noreferrer';     link.textContent='▶ Guarda video';     td.replaceChildren(link);   } }
+if(t==='materiali' && f.nome==='url' && rec.file_path){const b=text('button','▶ Guarda video');b.type='button';b.onclick=()=>{b.disabled=true;void guardaVideo7(rec.file_path,b)};td.replaceChildren(b);td.title='Video privato';}
+else if(t==='materiali' && f.nome==='url'){   const videoUrl=String(rec[f.nome]??'');   if(videoUrl.startsWith('https://')){     const link=document.createElement('a');     link.href=videoUrl;     link.target='_blank';     link.rel='noopener noreferrer';     link.textContent='▶ Guarda video';     td.replaceChildren(link);   } }
 row.append(td)}
 if(t==='atleti'){const pacchetti=displayLookups.get('pacchetti_uscite');const totale=pacchetti?pacchetti.filter(p=>p.atleta_id===rec.id).reduce((somma,p)=>somma+Number(p.uscite_acquistate||0),0):'—';row.append(text('td',totale));}
                             if(canEdit(t)||canDelete(t)){
