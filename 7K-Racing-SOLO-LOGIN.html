@@ -682,7 +682,7 @@ function fieldDescription(t,f){const map={'stagioni.archiviata':'Archiviare una 
   'anagrafica_genitori_atleti.atleta_id':'Seleziona l’atleta da associare. Ripeti per collegare un secondo genitore.',
    'gruppi.quota_corso':'Importo fisso del corso per la stagione, senza trasporto.',
    'gruppi.quota_trasporto':'Supplemento fisso stagionale, applicato soltanto agli atleti con Trasporto = Sì.',
-   'atleti.usa_trasporto':'Sì applica la quota trasporto del gruppo una sola volta per stagione. Non si riferisce alle trasferte extra.'};return map[t+'.'+f]||''}
+   'atleti.usa_trasporto':'Predefinito: No. Seleziona Sì solo per il trasporto stagionale concordato, anche come eccezione. Un supplemento non definito va verificato manualmente. Non si riferisce alle trasferte extra.'};return map[t+'.'+f]||''}
 const meaningful=(f)=>f.length>27?f.slice(0,24)+'…':f;
 function formatLabel(t,r){
   if(t==='anagrafica_genitori')return [r.cognome,r.nome].filter(Boolean).join(' ').trim() || 'Genitore senza nome';
@@ -2274,6 +2274,7 @@ function editableFields(t,rec){return SCHEMA[t].fields.filter(f=>{
  })}
 function hasDefault(f){return f.default!==null&&f.default!==undefined&&String(f.default)!==''}
 function findFieldValue(t,f,rec){
+ if(t==='atleti'&&f.nome==='usa_trasporto')return rec?.usa_trasporto===true;
  if(rec)return rec[f.nome];
  if(role==='genitore' && ['genitore_id','utente_id'].includes(f.nome))return session.user.id;
  if(t==='prenotazioni_pulmini'&&role==='genitore'&&f.nome==='stato')return 'attesa';
@@ -2651,10 +2652,20 @@ async function mostraFinanzeAtleta7(area,atleta){
      const d=await datiFinanzeAtleta7(atleta);
      if(!panel.isConnected||section!=='atleti'||currentEdit?.id!==atleta.id)return;
      corpo.replaceChildren();
-     if(!d.gruppo){corpo.append(text('p','Nessun gruppo assegnato a questo atleta.','muted7'));return;}
-     if(!d.piano.length){corpo.append(text('p','Non ci sono ancora rate salvate per il gruppo «'+d.gruppo.nome+'».','muted7'));return;}
      const usa=atleta.usa_trasporto===true;
-     const {atteso,importi}=controllaModelloGruppo7(d,atleta);
+     let modello;
+     try{modello=controllaModelloGruppo7(d,atleta);}catch(e){
+       corpo.append(text('p','Gruppo: '+(d.gruppo?.nome||'Non assegnato')+' · Pulmino: '+(usa?'Sì':'No')));
+       corpo.append(text('p','Piano automatico non disponibile: '+e.message,'atleta7-warning'));
+       corpo.append(text('h4','Quote già registrate (sola lettura)'));
+       if(!d.quote.length){corpo.append(text('p','Nessuna quota individuale registrata.','muted7'));return;}
+       const lista=document.createElement('ul');
+       for(const q of d.quote)lista.append(text('li',(q.descrizione||'Quota')+' · '+valuta7(Number(q.importo_totale))));
+       corpo.append(lista);
+       corpo.append(text('p','Per consultare o verificare rate e versamenti già registrati usa le rispettive sezioni della Segreteria. Nessun importo è stato ricalcolato.','muted7'));
+       return;
+     }
+     const {atteso,importi}=modello;
      corpo.append(text('p','Gruppo: '+d.gruppo.nome+' · Pulmino: '+(usa?'Sì':'No')+' · Totale: '+valuta7(atteso/100)));
      if(d.quote.some(q=>!d.quota||q.id!==d.quota.id)){
        corpo.append(text('p','Sono presenti altre quote per questo atleta. Per evitare addebiti doppi controlla Quote atleti prima di attivare il piano.','atleta7-warning'));
@@ -2979,6 +2990,7 @@ async function buildForm(t,record){
 function formData7(t){
  const result={};for(const f of editableFields(t,currentEdit)){
   const c=formInputs.get(f.nome);if(!c)continue;let value=c.dataset.fixedValue||c.value;
+  if(t==='atleti'&&f.nome==='usa_trasporto'){result[f.nome]=value==='true';continue;}
   if(!value){if(f.obbligatorio && !hasDefault(f))throw Error('Compila il campo «'+fieldTitle(f.nome)+'».');
     if(!currentEdit&&hasDefault(f))continue;
     result[f.nome]=null;continue;
