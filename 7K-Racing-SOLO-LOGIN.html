@@ -551,7 +551,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 #table7 .statoRate7-archivio-tab:focus-visible{outline:3px solid #e98b96;outline-offset:2px}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
-#app7 .layout7 > aside.sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
+#app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
 #app7 .sidebar7 #nav7 { display:grid !important; }
 @media(max-width:760px) {
  #app7 .sidebar7 #nav7 {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
@@ -565,7 +565,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
  <div class="panel7 safety7"><strong>Versione di sviluppo:</strong> questa pagina è separata dal sito principale. Ogni inserimento, modifica o eliminazione effettuata qui agisce però sul <strong>database reale</strong> di Supabase. Usare soltanto dati di test finché i moduli non sono stati collaudati. Non usare chiavi <code>service_role</code> o segrete.</div>
  <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><label>Password<input type="password" id="password7" required autocomplete="current-password"></label><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con le credenziali personali fornite dal club.</p></section>
  <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
- <div class="layout7"><aside class="sidebar7"><strong style="padding:8px;display:block">Menu club</strong><div id="nav7" class="navInner7"></div></aside><div id="workspace7" style="min-width:0">
+ <div class="layout7"><nav class="sidebar7" aria-label="Menu del gestionale" style="display:block!important;width:100%;"><strong style="padding:8px;display:block">Menu funzioni</strong><div id="nav7" class="navInner7" style="display:grid!important;"></div></nav><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Dashboard · Dati reali</h2><p class="muted7">Gli elenchi mostrano solo i dati che Supabase consente di leggere al tuo account. I contatori sono limitati ai record caricati.</p><div class="stack7" id="stats7"></div><p class="muted7" style="margin-top:18px">Seleziona una sezione dal menu. Le operazioni sono protette dalle regole RLS sul server; la schermata, da sola, non sostituisce tali regole.</p></section>
  <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Ricarica elenco</button></div><p id="moduleHelp7" class="muted7"></p>
  <details id="createDetails7" class="hide7"><summary>+ Nuovo inserimento</summary><form id="recordForm7"><div id="fieldGrid7" class="formgrid7"></div><div class="actions7"><button type="submit" class="red7" id="saveRecord7">Salva su Supabase</button><button type="button" id="cancelForm7">Annulla</button></div></form></details>
@@ -3717,10 +3717,10 @@ async function logOut(){
  try{if(session?.access_token)await rawReq('/auth/v1/logout',{method:'POST'})}catch{}
  storeSession(null);role=null;rows7=[];lookups.clear();displayLookups.clear();show('app7',false);show('loginBox7');$('password7').value='';notify('Disconnessione effettuata.','good');
 }
-if(APP_VARIANT_7K){$('loginBox7').querySelector('h2').textContent='Accedi a '+APP_VARIANT_7K.name;$('loginBox7').querySelector('.muted7').textContent=APP_VARIANT_7K.desc;}
+if(APP_VARIANT_7K){$('loginBox7').querySelector('h2').textContent='Accedi a '+APP_VARIANT_7K.name;$('loginBox7').querySelector('.muted7').textContent=APP_VARIANT_7K.desc;$('app7').querySelector('h1').textContent=APP_VARIANT_7K.name+' · 1.0.2';}
 $('loginForm7').onsubmit=logIn;
 $('logout7').onclick=()=>void logOut();
-$('refresh7').onclick=async()=>{try{lookups.clear();displayLookups.clear();displayLookupsReady.clear();await openSection(section);notify('Dati aggiornati da Supabase.','good')}catch(e){notify(e.message,'error')}};
+$('refresh7').onclick=async()=>{if(APP_VARIANT_7K){const u=new URL(location.href);u.searchParams.set('v',Date.now().toString());location.replace(u.href);return;}try{lookups.clear();displayLookups.clear();displayLookupsReady.clear();await openSection(section);notify('Dati aggiornati da Supabase.','good')}catch(e){notify(e.message,'error')}};
 $('reloadModule7').onclick=async()=>{lookups.clear();displayLookups.clear();displayLookupsReady.clear();if(section==='autista7')await apriAutista7();else if(section==='mio_atleta7')await apriMioAtleta7();else if(section==='allenatori_schede7')await allenatori7Carica();else if(section==='calendario_stagionale7')await calendario7Carica();else if(section==='invita_utenti7')await apriModuloInvito();else await loadModule(section)};
 $('recordForm7').onsubmit=saveRecord;
 $('cancelForm7').onclick=()=>{$('createDetails7').open=false;void buildForm(section,null).then(()=>$('createDetails7').open=false)};
