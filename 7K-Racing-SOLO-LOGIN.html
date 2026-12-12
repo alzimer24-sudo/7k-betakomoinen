@@ -1846,9 +1846,9 @@ async function loadAdesioniGenitore(){
         si.onclick=()=>void salva('partecipo');
         no.onclick=()=>void salva('non_partecipo');
         if(esistente&&!chiuso){
-          si.hidden=no.hidden=true;
+          si.style.display=no.style.display='none';
           const modifica=text('button','Modifica adesione');modifica.type='button';
-          modifica.onclick=()=>{si.hidden=no.hidden=false;modifica.hidden=true;};
+          modifica.onclick=()=>{si.style.display=no.style.display='';modifica.style.display='none';};
           card.append(modifica);
         }
         card.append(si,no);
@@ -2994,13 +2994,13 @@ async function buildForm(t,record){
    scelta.append(vuoto);
    etichetta.append(scelta);
    area.append(etichetta);
-   if(!record){
+   {
     const op=document.createElement('option');op.value='__nuovo__';op.textContent='＋ Registra nuovo genitore';scelta.append(op);
-    const campi=text('div','','wide7');campi.hidden=true;
+    const campi=text('div','','wide7');campi.style.display='none';
     for(const [k,l,tipo] of [['nome','Nome','text'],['cognome','Cognome','text'],['telefono','Cellulare','tel'],['email','Email','email']]){
      const lab=text('label',l),inp=document.createElement('input');inp.type=tipo;inp.disabled=true;lab.append(inp);campi.append(lab);formInputs.set('nuovo_genitore_'+i+'_'+k,inp);
     }
-    scelta.addEventListener('change',()=>{const nuovo=scelta.value==='__nuovo__';campi.hidden=!nuovo;for(const inp of campi.querySelectorAll('input'))inp.disabled=!nuovo;});
+    scelta.addEventListener('change',()=>{const nuovo=scelta.value==='__nuovo__';campi.style.display=nuovo?'':'none';for(const inp of campi.querySelectorAll('input'))inp.disabled=!nuovo;});
     area.append(campi);
    }
    formInputs.set('genitore_scheda_'+i,scelta);
@@ -3024,6 +3024,7 @@ async function buildForm(t,record){
     const associazioni=await rest('anagrafica_genitori_atleti',{filter:readQuery({
      select:'genitore_anagrafica_id',atleta_id:'eq.'+record.id,limit:'100'
     })});
+    selezioni[0].dataset.precedenti=JSON.stringify(associazioni.map(x=>x.genitore_anagrafica_id));
     if(associazioni.length>2){
      selezioni.forEach(c=>c.disabled=true);
      notaGenitori.textContent='Questo atleta ha oltre due genitori/tutori associati. Gestiscili in Collega genitori e atleti; le associazioni non saranno modificate da questa scheda.';
@@ -3072,6 +3073,19 @@ function dbFilterFor(t,record){
  const params=new URLSearchParams();for(const field of pk){const val=record[field];if(val===null||val===undefined)throw Error('Manca il valore chiave '+field);params.set(field,'eq.'+String(val));}
  params.set('select','*');return params.toString();
 }
+function genitoriDaScheda7(){
+ const genitori=[];
+ for(let i=1;i<=2;i++){
+  const c=formInputs.get('genitore_scheda_'+i);
+  if(!c||c.disabled)throw Error('Elenco genitori non disponibile: ricarica.');
+  if(c.value==='__nuovo__'){
+   const g={};for(const k of ['nome','cognome','telefono','email'])g[k]=formInputs.get('nuovo_genitore_'+i+'_'+k).value.trim();
+   if(!g.nome||!g.cognome||(!g.telefono&&!g.email))throw Error('Compila nome, cognome e almeno un recapito del genitore '+i);
+   genitori.push(g);
+  }else if(c.value)genitori.push({id:c.value});
+ }
+ return genitori;
+}
 async function saveRecord(event){
  event.preventDefault();if(busy||!canCreate(SCHEMA[section]))return;busy=true;const b=$('saveRecord7');b.disabled=true;
  const t=section;
@@ -3103,6 +3117,8 @@ async function saveRecord(event){
   if(t==='prenotazioni_pulmini'&&role==='genitore'){
    if(!confirm('La richiesta verrà registrata come ATTESA, non come posto garantito. Confermi?'))return;
   }
+  let genitoriModifica=null;
+  if(t==='atleti'&&role==='segreteria'&&currentEdit&&formInputs.get('genitore_scheda_1')&&!formInputs.get('genitore_scheda_1').disabled)genitoriModifica=genitoriDaScheda7();
   let changed;
   if(currentEdit)changed=await rest(t,{method:'PATCH',filter:dbFilterFor(t,currentEdit),body:payload});
   else if(t==='atleti'&&role==='segreteria'){
@@ -3158,38 +3174,13 @@ async function saveRecord(event){
     }catch(e){erroreCertificato=e.message}
    }
   }
-  // Salva il collegamento anagrafico dopo il record atleta, senza usare genitori_atleti (Auth).
   let erroreGenitori=null;
-  if(t==='atleti'&&role==='segreteria'&&currentEdit){
-   const uno=formInputs.get('genitore_scheda_1'),due=formInputs.get('genitore_scheda_2');
-   if(uno&&!uno.disabled&&due&&!due.disabled){
-    try{
-     const atletaId=changed[0]?.id;
-     if(!atletaId)throw Error('Identificativo atleta non restituito da Supabase.');
-     const selezionati=[uno.value,due.value].filter(Boolean);
-     const precedenti=await rest('anagrafica_genitori_atleti',{filter:readQuery({
-      select:'genitore_anagrafica_id',atleta_id:'eq.'+atletaId,limit:'100'
-     })});
-     if(precedenti.length>2)throw Error('Sono presenti oltre due collegamenti: usa il modulo dedicato.');
-     const vecchi=new Set(precedenti.map(x=>x.genitore_anagrafica_id));
-     const nuovi=new Set(selezionati);
-     // Prima aggiungi i nuovi collegamenti: se fallisce, i precedenti rimangono intatti.
-     for(const id of nuovi){
-      if(!vecchi.has(id)){
-       const inseriti=await rest('anagrafica_genitori_atleti',{method:'POST',filter:'select=*',body:{genitore_anagrafica_id:id,atleta_id:atletaId}});
-       if(!Array.isArray(inseriti)||inseriti.length===0)throw Error('Associazione genitore non confermata da Supabase.');
-      }
-     }
-     for(const id of vecchi){
-      if(!nuovi.has(id)){
-       const eliminati=await rest('anagrafica_genitori_atleti',{method:'DELETE',filter:readQuery({
-        genitore_anagrafica_id:'eq.'+id,atleta_id:'eq.'+atletaId,select:'*'
-       })});
-       if(!Array.isArray(eliminati)||eliminati.length===0)throw Error('Vecchio collegamento non rimosso.');
-      }
-     }
-    }catch(e){erroreGenitori=e.message}
-   }
+  if(genitoriModifica!==null){
+   try{
+    await ensureFresh();
+    const id=await rawReq('/rest/v1/rpc/settek_collega_genitori_7k',{method:'POST',body:{p_atleta:changed[0].id,p_genitori:genitoriModifica,p_precedenti:JSON.parse(formInputs.get('genitore_scheda_1').dataset.precedenti||'[]')}});
+    if(id!==changed[0].id)throw Error('Collegamento non confermato');
+   }catch(e){erroreGenitori=e.message;}
   }
   lookups.clear();displayLookups.clear();displayLookupsReady.clear();currentEdit=null;
   await loadModule(t);
