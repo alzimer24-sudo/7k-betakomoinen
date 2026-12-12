@@ -1082,10 +1082,12 @@ async function apriAppello(){
  $('moduleGroup7').textContent='ALLENAMENTI';$('moduleName7').textContent='Adesioni e appello';$('moduleHelp7').textContent='Spunta chi è effettivamente presente e conferma. Ogni presenza vale un’uscita allenamento, anche in caso di correzione. Le trasferte e il pulmino sono nella sezione Trasferte.';
  $('search7').value='';$('search7').closest('label').style.display='none';const root=$('table7');root.replaceChildren();$('count7').textContent='Caricamento…';$('limitNotice7').textContent='';
  try{
- const [ag,al,ath,gr]=await Promise.all([fetchTable('allenatori_gruppi',500),fetchTable('allenamenti',1000),fetchTable('atleti',1000),fetchTable('gruppi',500)]);
+ const [ag,aa,al,ath,gr]=await Promise.all([fetchTable('allenatori_gruppi',500),fetchTable('allenatori_atleti',500),fetchTable('allenamenti',1000),fetchTable('atleti',1000),fetchTable('gruppi',500)]);
  if(id!==loadSerial||section!=='appello7')return;
  const gids=new Set(ag.filter(x=>x.allenatore_id===session.user.id).map(x=>x.gruppo_id));
- const eventi=al.filter(x=>gids.has(x.gruppo_id)).sort((a,b)=>(b.data+b.ora).localeCompare(a.data+a.ora));
+ const individuali=new Set(aa.filter(x=>x.allenatore_id===session.user.id).map(x=>x.atleta_id));
+ const gruppiIndividuali=new Set(ath.filter(x=>individuali.has(x.id)).map(x=>x.gruppo_id));
+ const eventi=al.filter(x=>gids.has(x.gruppo_id)||gruppiIndividuali.has(x.gruppo_id)).sort((a,b)=>(b.data+b.ora).localeCompare(a.data+a.ora));
  if(!eventi.length){$('count7').textContent='Nessun allenamento assegnato';root.append(text('p','Chiedi alla Segreteria di assegnare i gruppi oppure inserisci un allenamento.'));return;}
  const scelta=coachInput7(root,'Allenamento','select');for(const a of eventi)coachOption7(scelta,a.id,formatLabel('allenamenti',a)+' · '+(gr.find(x=>x.id===a.gruppo_id)?.nome||'Gruppo'));
  const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const ultimo=eventi.find(a=>a.data<=oggi);if(ultimo)scelta.value=ultimo.id;
@@ -1096,7 +1098,7 @@ async function apriAppello(){
  const filtro=readQuery({select:'*',allenamento_id:'eq.'+a.id,limit:'1000'});
  const [risposte,presenze]=await Promise.all([rest('risposte_allenamenti',{filter:filtro}),rest('presenze_allenamenti',{filter:filtro})]);
  if(serial!==seq||id!==loadSerial||section!=='appello7')return;list.replaceChildren();
- const roster=ath.filter(x=>x.gruppo_id===a.gruppo_id).sort((x,y)=>formatLabel('atleti',x).localeCompare(formatLabel('atleti',y),'it'));
+ const roster=ath.filter(x=>x.gruppo_id===a.gruppo_id&&(gids.has(x.gruppo_id)||individuali.has(x.id))).sort((x,y)=>formatLabel('atleti',x).localeCompare(formatLabel('atleti',y),'it'));
  const by=new Map(risposte.map(x=>[x.atleta_id,x])),saved=new Map(presenze.map(x=>[x.atleta_id,x]));
  const stats=text('p',''),table=document.createElement('table');table.className='dataTable7';const head=document.createElement('thead'),hr=document.createElement('tr');for(const x of ['Atleta','Adesione','Presente'])hr.append(text('th',x));head.append(hr);table.append(head);const body=document.createElement('tbody'),flags=[];
  for(const x of roster){
@@ -1401,7 +1403,7 @@ async function apriMioAtleta7(){
  const serial=++loadSerial;section='mio_atleta7';renderNav();
  show('dashboard7',false);show('moduleBox7',true);show('createDetails7',false);
  $('moduleGroup7').textContent='AREA ATLETA';$('moduleName7').textContent='👤 La mia scheda';
- $('moduleHelp7').textContent='Puoi consultare esclusivamente nome, cognome, gruppo e stagione associati al tuo account.';
+ $('moduleHelp7').textContent='Puoi consultare la tua scheda, calendario, adesioni, presenze e uscite. Quote e pagamenti restano riservati.';
  $('search7').value='';$('search7').closest('label').style.display='none';
  $('table7').replaceChildren();$('count7').textContent='Caricamento…';$('limitNotice7').textContent='';
  try{
@@ -1416,6 +1418,18 @@ async function apriMioAtleta7(){
   card.append(text('p','Gruppo: '+(me.gruppo||'Non assegnato')));
   card.append(text('p','Stagione: '+(me.stagione||'Non assegnata')));
   root.append(card);$('count7').textContent='Scheda personale';
+  try{
+   const [legami,allenamenti,risposte,saldi]=await Promise.all([legamiClub7(),fetchTable('allenamenti',1000),fetchTable('risposte_allenamenti',1000),fetchTable('saldo_allenamenti_7k',1000)]);
+   if(serial!==loadSerial||section!=='mio_atleta7')return;
+   const atletaId=legami[0]?.atleta_id, saldo=saldi.find(x=>x.atleta_id===atletaId);
+   if(saldo)card.append(text('p','Uscite utilizzate: '+saldo.uscite_utilizzate+' · Residue: '+(saldo.uscite_residue??'Dotazione da assegnare')+' · Assenze: '+saldo.assenze));
+   const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
+   const futuri=allenamenti.filter(x=>x.data>=oggi).sort((a,b)=>(a.data+a.ora).localeCompare(b.data+b.ora));
+   const pendenti=futuri.filter(a=>a.data>oggi&&!risposte.some(x=>x.allenamento_id===a.id&&x.atleta_id===atletaId)).length;
+   card.append(text('h3','🔔 '+pendenti+' adesioni da confermare'));
+   for(const a of futuri.slice(0,5))card.append(text('p',formatLabel('allenamenti',a)+' · '+(risposte.find(x=>x.allenamento_id===a.id&&x.atleta_id===atletaId)?.risposta||'Da confermare')));
+  }catch(e){card.append(text('p','Riepilogo non disponibile: '+e.message,'muted7'));}
+
   for(const [k,l] of [['risposte_allenamenti','Conferma allenamenti'],['trasferte_extra7','Trasferte e pulmino']]){const b=text('button',l);b.type='button';b.onclick=()=>void openSection(k);card.append(b);}
  }catch(e){if(serial!==loadSerial)return;
   $('count7').textContent='Errore caricamento';
@@ -1493,7 +1507,7 @@ async function loadDashboard(){
    riepilogo.replaceChildren(text('strong',ids.size+' gruppi · '+miei.length+' atleti'));
    if(!ids.size&&!individuali.size)riepilogo.append(text('p','Nessuna assegnazione: chiedi alla Segreteria di collegare il tuo account ai gruppi o agli atleti.'));
    const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
-   const prossimi=al.filter(x=>ids.has(x.gruppo_id)&&x.data>=oggi).sort((a,b)=>(a.data+a.ora).localeCompare(b.data+b.ora));
+   const prossimi=al.filter(x=>(ids.has(x.gruppo_id)||miei.some(m=>m.gruppo_id===x.gruppo_id))&&x.data>=oggi).sort((a,b)=>(a.data+a.ora).localeCompare(b.data+b.ora));
    riepilogo.append(text('p',prossimi.length?'Prossimo allenamento: '+formatLabel('allenamenti',prossimi[0]):'Nessun prossimo allenamento assegnato.'));
   }catch(e){riepilogo.textContent='Impossibile leggere le assegnazioni: '+e.message;}
   return;
@@ -2112,6 +2126,11 @@ if(key==='risposte_allenamenti' && role==='genitore'){
      catch(e){erroreScadenzeGruppi7=e.message;}
      if(id!==loadSerial||section!==key)return;
    }
+   if(key==='anagrafica_genitori'&&role==='segreteria'){
+    const [legami,atleti]=await Promise.all([fetchTable('anagrafica_genitori_atleti',1000),fetchTable('atleti',1000)]);
+    if(id!==loadSerial||section!==key)return;
+    data.forEach(g=>{g._figli=legami.filter(l=>l.genitore_anagrafica_id===g.id).map(l=>atleti.find(a=>a.id===l.atleta_id)).filter(Boolean).map(a=>formatLabel('atleti',a)).join(' · ');});
+   }
    rows7=data;
    if(key==='stato_rate'){
      await statoRate7CaricaNomi(data);
@@ -2180,6 +2199,10 @@ function renderDataTable(){
  $('count7').textContent=`${filtered.length} record mostrati${rows7.length>=TIME_LIMIT?' (primi '+TIME_LIMIT+')':''}`;
  $('limitNotice7').textContent=rows7.length>=TIME_LIMIT?'Risultati limitati ai primi 300 record: non considerare l’elenco esaustivo. Per gli elenchi più lunghi servirà la paginazione.':'';
  const box=$('table7');box.replaceChildren();
+ if(t==='anagrafica_genitori'&&role==='segreteria'){
+  for(const g of filtered){const card=text('section','','stat7');card.append(text('h3',formatLabel(t,g)),text('p','Figli: '+(g._figli||'Nessun collegamento')),text('p','Telefono: '+(g.telefono||'—')),text('p','Email: '+(g.email||'—')));const b=text('button','Modifica');b.type='button';b.onclick=()=>void buildForm(t,g);card.append(b);box.append(card);}
+  if(!filtered.length)box.append(text('p','Nessun genitore trovato.'));return;
+ }
  if(t==='atleti'&&role==='segreteria'){
   const guida=text('p',invitiAtleti7Errore||'Spunta il nome di un atleta per preparare un invito personale. Nessuna email parte qui: l’invio è nella sezione «Invita nuovo utente» → «Inviti personali atleti».',invitiAtleti7Errore?'atleta7-warning':'muted7');
   guida.classList.add('atleta7-invite-help');box.append(guida);
@@ -3280,7 +3303,7 @@ function allenatori7ApriModulo(a=null,profiloPreselezionato=''){
   const l=allenatori7El('label',null,'allenatori7-check'),c=document.createElement('input');c.type='checkbox';c.checked=preAtleti.has(x.id);
   athleteChecks.set(x.id,c);athleteLabels.set(x.id,l);l.append(c,allenatori7El('span',allenatori7NomeAtleta(x)));singoli.append(l);
  }
- cerca.oninput=()=>{for(const l of athleteLabels.values())l.hidden=!l.textContent.toLowerCase().includes(cerca.value.toLowerCase().trim());};
+ cerca.oninput=()=>{for(const l of athleteLabels.values())l.style.display=l.textContent.toLowerCase().includes(cerca.value.toLowerCase().trim())?'':'none';};
  singoli.append(allenatori7El('small','Un atleta selezionato anche tramite gruppo compare una sola volta. Le assegnazioni individuali rimangono indipendenti dal gruppo.','muted7'));
  form.append(singoli);
  function preselezionaEsistenti(){
