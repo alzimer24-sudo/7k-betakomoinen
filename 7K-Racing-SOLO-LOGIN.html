@@ -2935,7 +2935,17 @@ async function buildForm(t,record){
  currentEdit=record;const outer=$('createDetails7');outer.open=!!record;
  const area=$('fieldGrid7');area.replaceChildren();formInputs.clear();
  const fields=editableFields(t,record);
- for(const f of fields){const [label,ctl]=createField(t,f,record);area.append(label);formInputs.set(f.nome,ctl)}
+ if(t==='atleti'&&role==='segreteria'){
+  // Riga anagrafica dedicata, senza cambiare campi o logica di salvataggio.
+  const anagrafici=['nome','cognome','anno_nascita'];
+  const riga=document.createElement('div');riga.className='wide7 atleta7-riga-anagrafica';
+  riga.style.cssText='grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,.8fr);gap:10px;align-items:start';
+  area.append(riga);
+  for(const nome of anagrafici){const f=fields.find(x=>x.nome===nome);if(!f)continue;const [label,ctl]=createField(t,f,record);riga.append(label);formInputs.set(f.nome,ctl);}
+  for(const f of fields.filter(x=>!anagrafici.includes(x.nome))){const [label,ctl]=createField(t,f,record);area.append(label);formInputs.set(f.nome,ctl);}
+ }else{
+  for(const f of fields){const [label,ctl]=createField(t,f,record);area.append(label);formInputs.set(f.nome,ctl)}
+ }
  for(const f of fields.filter(f=>FOREIGN[f.nome])){
   await populateForeign(t,f.nome,findFieldValue(t,f,record));
  }
