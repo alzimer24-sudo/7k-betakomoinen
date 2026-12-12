@@ -76,3 +76,12 @@ create trigger settek_adesione_storico_7k after insert or update on public.rispo
 for each row execute function settek_private.registra_storico_adesione_7k();
 create trigger settek_extra_storico_7k after insert or update on public.adesioni_uscite_extra
 for each row execute function settek_private.registra_storico_adesione_7k();
+
+-- L'atleta legge il saldo della propria scheda, usando lo stesso conteggio esistente.
+create policy "7k atleta legge propria dotazione" on public.dotazioni_allenamenti_7k for select to authenticated
+using (exists(select 1 from public.atleta_account_7k aa where aa.utente_id=(select auth.uid()) and aa.atleta_id=dotazioni_allenamenti_7k.atleta_id));
+create or replace view public.saldo_allenamenti_7k with (security_invoker=true) as
+select c.atleta_id,c.stagione_id,d.uscite_acquistate,c.uscite_utilizzate,c.assenze,c.appelli_registrati,d.uscite_acquistate-c.uscite_utilizzate as uscite_residue
+from public.conteggio_allenamenti_7k c left join public.dotazioni_allenamenti_7k d on d.atleta_id=c.atleta_id
+where public.utente_segreteria() or public.utente_direttivo() or exists(select 1 from public.genitori_atleti ga where ga.genitore_id=auth.uid() and ga.atleta_id=c.atleta_id)
+or exists(select 1 from public.atleta_account_7k aa where aa.utente_id=auth.uid() and aa.atleta_id=c.atleta_id);
