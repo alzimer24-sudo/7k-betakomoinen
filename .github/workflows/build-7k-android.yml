@@ -47,8 +47,8 @@ jobs:
             defaultConfig {
               minSdk 23
               targetSdk 34
-              versionCode 1
-              versionName '1.0-beta'
+              versionCode 2
+              versionName '1.1-beta'
             }
             flavorDimensions 'area'
             productFlavors {
@@ -127,6 +127,6 @@ jobs:
           cd ../apk-output && sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: 7K-Android-APK
+          name: 7K-Android-1.1-beta-APK
           path: apk-output/
           if-no-files-found: error
