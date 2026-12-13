@@ -563,7 +563,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 <main class="appShell7">
  <div id="alert7" role="status" aria-live="polite" class="notice7 hide7"></div>
  <div class="panel7 safety7"><strong>Versione di sviluppo:</strong> questa pagina è separata dal sito principale. Ogni inserimento, modifica o eliminazione effettuata qui agisce però sul <strong>database reale</strong> di Supabase. Usare soltanto dati di test finché i moduli non sono stati collaudati. Non usare chiavi <code>service_role</code> o segrete.</div>
- <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><label>Password<input type="password" id="password7" required autocomplete="current-password"></label><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con le credenziali personali fornite dal club.</p></section>
+ <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><label>Password<input type="password" id="password7" required autocomplete="current-password"></label><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con la tua email e la password personale.</p><p><a href="reset-password.html">Primo accesso / Password dimenticata?</a></p><p class="muted7">Per il primo accesso apri il link ricevuto nell’invito della Segreteria.</p></section>
  <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
  <div class="layout7"><nav class="sidebar7" aria-label="Menu del gestionale" style="display:block!important;width:100%;"><strong style="padding:8px;display:block">Menu funzioni</strong><div id="nav7" class="navInner7" style="display:grid!important;"></div></nav><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Dashboard · Dati reali</h2><p class="muted7">Gli elenchi mostrano solo i dati che Supabase consente di leggere al tuo account. I contatori sono limitati ai record caricati.</p><div class="stack7" id="stats7"></div><p class="muted7" style="margin-top:18px">Seleziona una sezione dal menu. Le operazioni sono protette dalle regole RLS sul server; la schermata, da sola, non sostituisce tali regole.</p></section>
@@ -1193,9 +1193,9 @@ async function invitiAtleti7DisegnaInviti(root,serial){
      await ensureFresh();
      const collegato=await rawReq('/rest/v1/rpc/settek_stato_accesso_atleta',{method:'POST',body:{p_atleta_id:id}});
      if(collegato!==false){throw Error(collegato===true?'L’atleta ha già un accesso personale collegato.':'Controllo account non disponibile.');}
-     const risposta=await fetch(cfg.url+'/functions/v1/invita-atleta-personale',{
+     const risposta=await fetch(cfg.url+'/functions/v1/invita-utente',{
       method:'POST',headers:{'Content-Type':'application/json','apikey':cfg.key,'Authorization':'Bearer '+session.access_token},
-      body:JSON.stringify({atleta_id:id,email:indirizzo,conferma_autorizzazione:true})
+      body:JSON.stringify({tipo:'atleta',scheda_id:id,email:indirizzo,conferma_autorizzazione:true})
      });
      const responseText=await risposta.text();let corpo={};try{corpo=JSON.parse(responseText)}catch{corpo={message:responseText}}
      if(!risposta.ok||corpo?.success!==true)throw Error(String(corpo?.errore||corpo?.error||corpo?.message||'HTTP '+risposta.status).slice(0,250));
@@ -1258,6 +1258,15 @@ function inviti7Disegna(problemi=[]){
  nota.append('Non basta un indirizzo email per autorizzare l’accesso: il ruolo e le autorizzazioni devono essere convalidati dal server. ');
  nota.append('Gli atleti usano normalmente l’accesso dei genitori. Gli accessi personali autorizzati sono gestiti separatamente in fondo a questa pagina.');
  root.append(nota);
+ const dir=coachForm7(root,'＋ Invita membro del direttivo');
+ const dn=coachInput7(dir,'Nome','text'),dc=coachInput7(dir,'Cognome','text'),de=coachInput7(dir,'Email personale','email');
+ coachSubmit7(dir,'Invia invito direttivo',async()=>{
+  if(!confirm('Inviare un invito con ruolo Direttivo a '+de.value+'?'))return;
+  await ensureFresh();
+  const res=await fetch(cfg.url+'/functions/v1/invita-utente',{method:'POST',headers:{'Content-Type':'application/json','apikey':cfg.key,'Authorization':'Bearer '+session.access_token},body:JSON.stringify({tipo:'direttivo',nome:dn.value.trim(),cognome:dc.value.trim(),email:de.value.trim()})});
+  const data=await res.json();if(!res.ok||data.success!==true)throw Error(data.errore||'Invito non confermato');
+  dn.value=dc.value=de.value='';notify('Invito direttivo inviato. Verifica la consegna dell’email.','good');
+ });
  const toolbar=inviti7Crea('div',null,'inviti7-toolbar');
  const ricerca=inviti7Crea('input');ricerca.type='search';ricerca.placeholder='Cerca nome, cognome o email';ricerca.setAttribute('aria-label','Cerca persone');
  const filtro=inviti7Crea('select');for(const [v,l] of [['','Tutti'],['genitore','Genitori'],['allenatore','Allenatori'],['autista','Autisti']]){const o=inviti7Crea('option',l);o.value=v;filtro.append(o);}
@@ -1290,9 +1299,7 @@ function inviti7Disegna(problemi=[]){
    const tdMail=inviti7Crea('td');const mail=inviti7Crea('input');mail.type='email';mail.value=r.email;mail.placeholder='nome@esempio.it';mail.setAttribute('aria-label','Email di '+inviti7Nome(r));mail.disabled=!!r.stato||inviti7Busy;
    mail.oninput=()=>{r.email=inviti7Mail(mail.value);};tdMail.append(mail);tr.append(tdMail);
    const tdRole=inviti7Crea('td');const sel=inviti7Crea('select');sel.setAttribute('aria-label','Ruolo di '+inviti7Nome(r));sel.disabled=!!r.stato||inviti7Busy;
-   if(r.tipo==='autista'){tdRole.append(inviti7Crea('strong','Autista'));}else{
-    for(const [v,l] of inviti7Ruoli){const o=inviti7Crea('option',l);o.value=v;sel.append(o);}sel.value=r.ruolo;sel.onchange=()=>{r.ruolo=sel.value;};tdRole.append(sel);
-   }tr.append(tdRole);
+   tdRole.append(inviti7Crea('strong',ROLES[r.tipo]||r.tipo));tr.append(tdRole);
    const desc=r.stato==='collegato'?'Account collegato':r.stato==='inviato'?'Richiesta inviata':r.stato==='errore'?'Errore di invio':'Da invitare';
    tr.append(inviti7Crea('td',desc));tbody.append(tr);
   }
@@ -1312,7 +1319,7 @@ function inviti7Disegna(problemi=[]){
   for(const r of selected){
    const email=inviti7Mail(r.email);
    if(!r.nome||!r.cognome||!inviti7EmailValida(email)){alert('Controlla nome, cognome ed email di '+inviti7Nome(r)+'.');return;}
-   if(!r.ruolo||!['genitore','allenatore','direttivo','autista'].includes(r.ruolo)|| (r.tipo==='autista'&&r.ruolo!=='autista')){alert('Seleziona un ruolo valido per '+inviti7Nome(r)+'.');return;}
+   if(r.ruolo!==r.tipo||!['genitore','allenatore','autista'].includes(r.tipo)){alert('Seleziona un ruolo valido per '+inviti7Nome(r)+'.');return;}
    if(!['genitore','allenatore','autista'].includes(r.tipo)){alert('Questa tipologia non può essere invitata da questa schermata.');return;}
 
    if(ids.has(r.tipo+'|'+r.id)||emails.has(email)){alert('Hai selezionato due righe con la stessa email. Invia un solo invito per indirizzo.');return;}
@@ -1330,15 +1337,14 @@ function inviti7Disegna(problemi=[]){
    try{
     await ensureFresh();
     // Gli inviti Autista usano la funzione dedicata; gli altri mantengono il servizio esistente.
-    const ruoloNuovo=r.ruolo==='autista';
-    const endpoint=ruoloNuovo?'invita-utente-ruoli':'invita-utente';
-    const payload={nome:r.nome,cognome:r.cognome,email:inviti7Mail(r.email),ruolo:r.ruolo};
+    const endpoint='invita-utente';
+    const payload={tipo:r.tipo,scheda_id:r.id,email:inviti7Mail(r.email)};
     const response=await fetch(cfg.url+'/functions/v1/'+endpoint,{
       method:'POST',headers:{'Content-Type':'application/json','apikey':cfg.key,'Authorization':'Bearer '+session.access_token},
       body:JSON.stringify(payload)
     });
     const bodyText=await response.text();let body={};try{body=JSON.parse(bodyText)}catch{body={message:bodyText}}
-    if(!response.ok||body?.success===false)throw Error(String(body?.errore||body?.error||body?.message||'HTTP '+response.status).slice(0,240));
+    if(!response.ok||body?.success!==true)throw Error(String(body?.errore||body?.error||body?.message||'HTTP '+response.status).slice(0,240));
     r.stato='inviato';r.selezionato=false;successi++;
    }catch(e){r.selezionato=false;r.stato='errore';falliti++;errori.push(inviti7Nome(r)+': '+e.message);}
   }
