@@ -1,3 +1,11 @@
+-- Accesso minimo ai dati Auth: il backend non riceve privilegi diretti sulla tabella auth.users.
+grant usage on schema settek_private to service_role;
+create function settek_private.account_da_email_7k(p_email text)
+returns uuid language sql stable security definer set search_path='' as $$
+ select id from auth.users where lower(email)=lower(btrim(p_email)) and deleted_at is null limit 1
+$$;
+revoke all on function settek_private.account_da_email_7k(text) from public,anon,authenticated;
+grant execute on function settek_private.account_da_email_7k(text) to service_role;
 -- Ruoli supplementari adulti: una sola identita Auth, ruolo principale invariato.
 create table public.profili_ruoli_7k(
  utente_id uuid not null references public.profili(id) on delete cascade,
@@ -173,7 +181,7 @@ begin
   raise exception 'Accesso riservato alla Segreteria' using errcode='42501';
  end if;
  if p_tipo is null or p_tipo not in ('genitore','allenatore','autista','atleta','direttivo')
- or p_email is null or length(p_email)>254 or p_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
+ or p_email is null or length(p_email)>254 or lower(p_email) like '%.invalid' or p_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
   raise exception 'Dati invito non validi';
  end if;
  if p_tipo='genitore' then
@@ -193,7 +201,7 @@ begin
   raise exception 'Scheda o nominativo non valido';
  end if;
  if v_profilo is not null then raise exception 'La scheda ha gia un account collegato'; end if;
- if nullif(btrim(v_email),'') is not null and lower(btrim(v_email))<>lower(btrim(p_email)) then
+ if nullif(btrim(v_email),'') is not null and lower(btrim(v_email))<>lower(btrim(p_email)) and not(p_tipo='autista' and v_email ~ '^autista\.[^@]+@7kracing\.invalid
   raise exception 'Email diversa da quella in anagrafica: correggere prima la scheda';
  end if;
  if p_tipo='genitore' and not exists(select 1 from public.anagrafica_genitori_atleti where genitore_anagrafica_id=p_scheda) then
@@ -202,7 +210,7 @@ begin
  if p_utente is null then
   return jsonb_build_object('nome',v_nome,'cognome',v_cognome);
  end if;
- if not exists(select 1 from auth.users u where u.id=p_utente and lower(u.email)=lower(p_email)) then
+ if settek_private.account_da_email_7k(p_email) is distinct from p_utente then
   raise exception 'Account non corrispondente all email invitata';
  end if;
  select ruolo into v_ruolo from public.profili where id=p_utente;
@@ -383,7 +391,8 @@ begin
   if n is null then n:=info->>'nome';c:=info->>'cognome';
   elsif lower(btrim(n))<>lower(btrim(info->>'nome')) or lower(btrim(c))<>lower(btrim(info->>'cognome')) then raise exception 'Nominativi diversi: verificare le anagrafiche prima di unire i ruoli';end if;
  end loop;
- select u.id,pr.ruolo,pr.nome,pr.cognome into esistente,ruolo_esistente,n_esistente,c_esistente from auth.users u left join public.profili pr on pr.id=u.id where lower(u.email)=lower(btrim(p_email)) and u.deleted_at is null limit 1;
+ esistente:=settek_private.account_da_email_7k(p_email);
+ select pr.ruolo,pr.nome,pr.cognome into ruolo_esistente,n_esistente,c_esistente from public.profili pr where pr.id=esistente;
  if esistente is not null and (p_utente is null or p_utente=esistente) and ruolo_esistente is not null then
   if not p_conferma_esistente then raise exception 'Account gia esistente: confermare esplicitamente il collegamento';end if;
   if ruolo_esistente='atleta' or lower(btrim(n_esistente)) is distinct from lower(btrim(n)) or lower(btrim(c_esistente)) is distinct from lower(btrim(c)) then raise exception 'Account esistente non corrispondente al nominativo: verifica manuale';end if;
@@ -398,3 +407,212 @@ begin
 end $$;
 revoke all on function public.settek_invito_multiplo_7k(uuid,text,jsonb,uuid,boolean) from public,anon,authenticated;
 grant execute on function public.settek_invito_multiplo_7k(uuid,text,jsonb,uuid,boolean) to service_role;
+) then
+  raise exception 'Email diversa da quella in anagrafica: correggere prima la scheda';
+ end if;
+ if p_tipo='genitore' and not exists(select 1 from public.anagrafica_genitori_atleti where genitore_anagrafica_id=p_scheda) then
+  raise exception 'Collegare almeno un figlio al genitore prima di invitarlo';
+ end if;
+ if p_utente is null then
+  return jsonb_build_object('nome',v_nome,'cognome',v_cognome);
+ end if;
+ if settek_private.account_da_email_7k(p_email) is distinct from p_utente then
+  raise exception 'Account non corrispondente all email invitata';
+ end if;
+ select ruolo into v_ruolo from public.profili where id=p_utente;
+ if found then
+  if v_ruolo='atleta' or p_tipo='atleta' then raise exception 'Accesso personale atleta separato dagli accessi adulti'; end if;
+  if v_ruolo<>p_tipo then insert into public.profili_ruoli_7k(utente_id,ruolo) values(p_utente,p_tipo) on conflict do nothing; end if;
+ else
+  insert into public.profili(id,nome,cognome,ruolo) values(p_utente,v_nome,v_cognome,p_tipo);
+ end if;
+ if p_tipo='autista' and exists(select 1 from public.anagrafica_autisti where profilo_id=p_utente and id<>p_scheda) then raise exception 'Account gia associato a un altro autista'; end if;
+ if p_tipo='genitore' then
+  update public.anagrafica_genitori set profilo_id=p_utente,email=lower(p_email) where id=p_scheda;
+  insert into public.genitori_atleti(genitore_id,atleta_id)
+  select p_utente,atleta_id from public.anagrafica_genitori_atleti where genitore_anagrafica_id=p_scheda on conflict do nothing;
+ elsif p_tipo='allenatore' then
+  update public.anagrafica_allenatori set profilo_id=p_utente,email=lower(p_email) where id=p_scheda;
+  insert into public.allenatori_gruppi(allenatore_id,gruppo_id)
+  select p_utente,gruppo_id from public.anagrafica_allenatori_gruppi where allenatore_id=p_scheda on conflict do nothing;
+  insert into public.allenatori_atleti(allenatore_id,atleta_id)
+  select p_utente,atleta_id from public.anagrafica_allenatori_atleti where allenatore_id=p_scheda on conflict do nothing;
+ elsif p_tipo='autista' then
+  update public.anagrafica_autisti set profilo_id=p_utente,email=lower(p_email) where id=p_scheda;
+ elsif p_tipo='atleta' then
+  insert into public.atleta_account_7k(utente_id,atleta_id) values(p_utente,p_scheda);
+ end if;
+ return jsonb_build_object('collegato',true,'ruolo',p_tipo);
+end $function$;
+
+CREATE OR REPLACE FUNCTION public.settek_salva_allenatore_assegnazioni(p_id uuid, p_nome text, p_cognome text, p_telefono text, p_email text, p_profilo_id uuid, p_gruppi uuid[], p_atleti uuid[], p_gruppi_precedenti uuid[], p_atleti_precedenti uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare
+ v_id uuid;
+ v_profilo uuid;
+ v_gruppi uuid[];
+ v_atleti uuid[];
+begin
+ if auth.uid() is null or not coalesce(public.utente_segreteria(),false) then
+   raise exception 'Accesso riservato alla Segreteria' using errcode='42501';
+ end if;
+ if p_gruppi is null or p_atleti is null or p_gruppi_precedenti is null or p_atleti_precedenti is null
+ or array_position(p_gruppi,null) is not null or array_position(p_atleti,null) is not null then
+   raise exception 'Selezione non valida';
+ end if;
+ if p_id is not null then
+   select id,profilo_id into v_id,v_profilo from public.anagrafica_allenatori where id=p_id for update;
+   if not found then raise exception 'Scheda non disponibile: ricaricare'; end if;
+   if v_profilo is not null and v_profilo is distinct from p_profilo_id then
+      raise exception 'Account collegato non modificabile';
+   end if;
+ end if;
+ if p_profilo_id is not null then
+   perform 1 from public.profili where id=p_profilo_id and (ruolo='allenatore' or exists(select 1 from public.profili_ruoli_7k r where r.utente_id=p_profilo_id and r.ruolo='allenatore')) for update;
+   if not found then raise exception 'Account allenatore non valido'; end if;
+   if exists(select 1 from public.anagrafica_allenatori where profilo_id=p_profilo_id and id is distinct from p_id) then
+      raise exception 'Account gia collegato';
+   end if;
+ end if;
+ select coalesce(array_agg(id order by id),'{}'::uuid[]) into v_gruppi from (
+    select gruppo_id as id from public.anagrafica_allenatori_gruppi where allenatore_id=p_id
+    union select gruppo_id from public.allenatori_gruppi where allenatore_id=p_profilo_id
+ ) q;
+ select coalesce(array_agg(id order by id),'{}'::uuid[]) into v_atleti from (
+    select atleta_id as id from public.anagrafica_allenatori_atleti where allenatore_id=p_id
+    union select atleta_id from public.allenatori_atleti where allenatore_id=p_profilo_id
+ ) q;
+ if not (v_gruppi @> p_gruppi_precedenti and p_gruppi_precedenti @> v_gruppi
+ and v_atleti @> p_atleti_precedenti and p_atleti_precedenti @> v_atleti) then
+   raise exception 'Assegnazioni cambiate nel frattempo: ricaricare la scheda';
+ end if;
+ if p_id is null then
+   insert into public.anagrafica_allenatori(nome,cognome,telefono,email,profilo_id)
+   values (p_nome,p_cognome,p_telefono,p_email,p_profilo_id) returning id into v_id;
+ else
+   update public.anagrafica_allenatori set nome=p_nome,cognome=p_cognome,telefono=p_telefono,email=p_email,profilo_id=p_profilo_id
+    where id=p_id returning id into v_id;
+ end if;
+ if v_id is null then raise exception 'Salvataggio anagrafica non riuscito'; end if;
+ insert into public.anagrafica_allenatori_gruppi(allenatore_id,gruppo_id)
+ select v_id,x from unnest(p_gruppi) x on conflict do nothing;
+ insert into public.anagrafica_allenatori_atleti(allenatore_id,atleta_id)
+ select v_id,x from unnest(p_atleti) x on conflict do nothing;
+ delete from public.anagrafica_allenatori_gruppi where allenatore_id=v_id and not(gruppo_id=any(p_gruppi));
+ delete from public.anagrafica_allenatori_atleti where allenatore_id=v_id and not(atleta_id=any(p_atleti));
+ if p_profilo_id is not null then
+   insert into public.allenatori_gruppi(allenatore_id,gruppo_id)
+   select p_profilo_id,x from unnest(p_gruppi) x on conflict do nothing;
+   insert into public.allenatori_atleti(allenatore_id,atleta_id)
+   select p_profilo_id,x from unnest(p_atleti) x on conflict do nothing;
+   delete from public.allenatori_gruppi where allenatore_id=p_profilo_id and not(gruppo_id=any(p_gruppi));
+   delete from public.allenatori_atleti where allenatore_id=p_profilo_id and not(atleta_id=any(p_atleti));
+ end if;
+ return v_id;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.settek_trasporti_autista()
+ RETURNS TABLE(uscita_id uuid, data_uscita date, titolo text, luogo text, punto_ritrovo text, ora_ritrovo time without time zone, ora_partenza time without time zone, nome text, cognome text, gruppo text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+
+  IF auth.uid() IS NULL OR NOT EXISTS (
+    SELECT 1
+    FROM public.profili p
+    WHERE p.id = auth.uid()
+      AND (p.ruolo = 'autista'::text OR EXISTS (SELECT 1 FROM public.profili_ruoli_7k rr WHERE rr.utente_id=p.id AND rr.ruolo='autista'))
+  ) THEN
+    RAISE EXCEPTION
+      'Accesso riservato al ruolo Autista.'
+      USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    u.id,
+    u.data_uscita,
+    u.titolo,
+    u.luogo,
+    u.punto_ritrovo,
+    u.ora_ritrovo,
+    u.ora_partenza,
+    a.nome,
+    a.cognome,
+    g.nome
+  FROM public.adesioni_uscite_extra x
+  JOIN public.uscite u
+    ON u.id = x.uscita_id
+  JOIN public.atleti a
+    ON a.id = x.atleta_id
+  LEFT JOIN public.gruppi g
+    ON g.id = a.gruppo_id
+  WHERE x.risposta = 'partecipo'
+    AND x.usa_trasporto IS TRUE
+    AND u.data_uscita >=
+      (now() AT TIME ZONE 'Europe/Rome')::date
+  ORDER BY
+    u.data_uscita,
+    u.ora_ritrovo NULLS LAST,
+    u.id,
+    a.cognome,
+    a.nome;
+
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.utente_direttivo()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select exists (
+    select 1
+    from public.profili
+    where id = (select auth.uid())
+      and (ruolo = 'direttivo' or exists(select 1 from public.profili_ruoli_7k r where r.utente_id=auth.uid() and r.ruolo='direttivo'))
+  );
+$function$;
+
+-- Preflight + collegamento atomico: tutti i ruoli richiesti devono appartenere alla stessa persona.
+create function public.settek_invito_multiplo_7k(p_operatore uuid,p_email text,p_schede jsonb,p_utente uuid default null,p_conferma_esistente boolean default false)
+returns jsonb language plpgsql security invoker set search_path='' as $$
+declare s jsonb; info jsonb; n text; c text; tipo text; tipi text[]:='{}'; esistente uuid; ruolo_esistente text; n_esistente text; c_esistente text;
+begin
+ if not exists(select 1 from public.profili where id=p_operatore and ruolo='segreteria') then raise exception 'Accesso riservato alla Segreteria';end if;
+ if jsonb_typeof(p_schede) is distinct from 'array' or jsonb_array_length(p_schede) not between 1 and 4 then raise exception 'Selezione ruoli non valida';end if;
+ perform pg_catalog.pg_advisory_xact_lock(hashtextextended(lower(btrim(p_email)),0));
+ for s in select value from jsonb_array_elements(p_schede) loop
+  tipo:=s->>'tipo';
+  if tipo is null or tipo not in ('genitore','allenatore','autista','direttivo') or tipo=any(tipi) then raise exception 'Un solo nominativo per ciascun ruolo';end if;
+  tipi:=array_append(tipi,tipo);
+  info:=public.settek_invito_collega_7k(p_operatore,tipo,(s->>'scheda_id')::uuid,p_email,null,s->>'nome',s->>'cognome');
+  if n is null then n:=info->>'nome';c:=info->>'cognome';
+  elsif lower(btrim(n))<>lower(btrim(info->>'nome')) or lower(btrim(c))<>lower(btrim(info->>'cognome')) then raise exception 'Nominativi diversi: verificare le anagrafiche prima di unire i ruoli';end if;
+ end loop;
+ esistente:=settek_private.account_da_email_7k(p_email);
+ select pr.ruolo,pr.nome,pr.cognome into ruolo_esistente,n_esistente,c_esistente from public.profili pr where pr.id=esistente;
+ if esistente is not null and (p_utente is null or p_utente=esistente) and ruolo_esistente is not null then
+  if not p_conferma_esistente then raise exception 'Account gia esistente: confermare esplicitamente il collegamento';end if;
+  if ruolo_esistente='atleta' or lower(btrim(n_esistente)) is distinct from lower(btrim(n)) or lower(btrim(c_esistente)) is distinct from lower(btrim(c)) then raise exception 'Account esistente non corrispondente al nominativo: verifica manuale';end if;
+ elsif esistente is not null and p_utente is null then raise exception 'Account senza profilo: verifica manuale';
+ end if;
+ if p_utente is null then return jsonb_build_object('nome',n,'cognome',c,'utente_esistente',esistente);end if;
+ if esistente is distinct from p_utente then raise exception 'Account non corrispondente';end if;
+ for s in select value from jsonb_array_elements(p_schede) loop
+  perform public.settek_invito_collega_7k(p_operatore,s->>'tipo',(s->>'scheda_id')::uuid,p_email,p_utente,s->>'nome',s->>'cognome');
+ end loop;
+ return jsonb_build_object('collegato',true,'ruoli',tipi);
+end $$;
+revoke all on function public.settek_invito_multiplo_7k(uuid,text,jsonb,uuid,boolean) from public,anon,authenticated;
+grant execute on function public.settek_invito_multiplo_7k(uuid,text,jsonb,uuid,boolean) to service_role;
+
+revoke all on function public.settek_invito_collega_7k(uuid,text,uuid,text,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.settek_invito_collega_7k(uuid,text,uuid,text,uuid,text,text) to service_role;
