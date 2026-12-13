@@ -15,18 +15,31 @@ Deno.serve(async(req)=>{
   const {data:profile,error:profileError}=await admin.from("profili").select("ruolo").eq("id",identity.user.id).maybeSingle();
   if(profileError||profile?.ruolo!=="segreteria")return reply({success:false,errore:"Accesso riservato alla Segreteria"},403);
   const b=await req.json();
-  const tipo=String(b.tipo||"").trim(),email=String(b.email||"").trim().toLowerCase();
-  const scheda=b.scheda_id??null;
-  if(!["genitore","allenatore","autista","atleta","direttivo"].includes(tipo)||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return reply({success:false,errore:"Dati invito non validi"},400);
-  if(tipo==="direttivo"?scheda!==null:typeof scheda!=="string"||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(scheda))return reply({success:false,errore:"Scheda non valida"},400);
-  if(tipo==="atleta"&&b.conferma_autorizzazione!==true)return reply({success:false,errore:"Confermare autorizzazione all’accesso personale"},400);
-  const args={p_operatore:identity.user.id,p_tipo:tipo,p_scheda:scheda,p_email:email,p_utente:null,p_nome:tipo==="direttivo"?String(b.nome||"").trim():null,p_cognome:tipo==="direttivo"?String(b.cognome||"").trim():null};
-  const {data:check,error:checkError}=await admin.rpc("settek_invito_collega_7k",args);
+  const email=String(b.email||"").trim().toLowerCase();
+  if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.endsWith(".invalid"))return reply({success:false,errore:"Inserire un indirizzo email personale valido"},400);
+  const items=Array.isArray(b.schede)?b.schede:[b];
+  if(!items.length||items.length>4)return reply({success:false,errore:"Selezione ruoli non valida"},400);
+  const schede=items.map((s)=>({tipo:String(s.tipo||"").trim(),scheda_id:s.scheda_id??null,nome:String(s.nome||"").trim(),cognome:String(s.cognome||"").trim()}));
+  for(const s of schede){
+    if(!["genitore","allenatore","autista","atleta","direttivo"].includes(s.tipo))return reply({success:false,errore:"Ruolo non valido"},400);
+    if(s.tipo==="direttivo"?s.scheda_id!==null:typeof s.scheda_id!=="string"||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s.scheda_id))return reply({success:false,errore:"Scheda non valida"},400);
+  }
+  const athlete=schede.some(s=>s.tipo==="atleta");
+  if(athlete&&(schede.length!==1||b.conferma_autorizzazione!==true))return reply({success:false,errore:"Accesso atleta separato: confermare autorizzazione"},400);
+  const s=schede[0];
+  const rpc=athlete?"settek_invito_collega_7k":"settek_invito_multiplo_7k";
+  const args=athlete?{p_operatore:identity.user.id,p_tipo:"atleta",p_scheda:s.scheda_id,p_email:email,p_utente:null,p_nome:null,p_cognome:null}:{p_operatore:identity.user.id,p_email:email,p_schede:schede,p_utente:null,p_conferma_esistente:b.conferma_esistente===true};
+  const {data:check,error:checkError}=await admin.rpc(rpc,args);
   if(checkError||!check?.nome||!check?.cognome)return reply({success:false,errore:checkError?.message||"Scheda non disponibile"},400);
-  const {data:invito,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{data:{nome:check.nome,cognome:check.cognome},redirectTo:"https://alzimer24-sudo.github.io/7k-betakomoinen/reset-password.html"});
-  if(inviteError||!invito.user?.id)return reply({success:false,errore:inviteError?.message||"Invito non confermato"},400);
-  const {data:linked,error:linkError}=await admin.rpc("settek_invito_collega_7k",{...args,p_utente:invito.user.id});
-  if(linkError||linked?.collegato!==true){console.error("Collegamento invito fallito",linkError?.code);return reply({success:false,errore:"Invito creato ma collegamento non riuscito. Non ripetere l’invito: verifica con la Segreteria."},409);}
-  return reply({success:true,successo:true,messaggio:"Invito inviato e account collegato",ruolo:tipo});
+  let uid=check.utente_esistente||null;
+  const existing=Boolean(uid);
+  if(!uid){
+    const {data:invito,error:inviteError}=await admin.auth.admin.inviteUserByEmail(email,{data:{nome:check.nome,cognome:check.cognome},redirectTo:"https://alzimer24-sudo.github.io/7k-betakomoinen/reset-password.html"});
+    if(inviteError||!invito.user?.id)return reply({success:false,errore:inviteError?.message||"Invito non confermato"},400);
+    uid=invito.user.id;
+  }
+  const {data:linked,error:linkError}=await admin.rpc(rpc,{...args,p_utente:uid});
+  if(linkError||linked?.collegato!==true){console.error("Collegamento invito fallito",linkError?.code);return reply({success:false,errore:existing?"Collegamento ruoli non riuscito: "+(linkError?.message||"verificare le schede"):"Invito creato ma collegamento non riuscito. Non ripetere l’invito: verifica con la Segreteria."},409);}
+  return reply({success:true,successo:true,email_inviata:!existing,messaggio:existing?"Ruoli aggiunti all’account esistente":"Invito inviato e account collegato",ruoli:schede.map(s=>s.tipo)});
  }catch(e){console.error("Invito 7K",e instanceof Error?e.name:"errore");return reply({success:false,errore:"Operazione non completata. Verificare prima di riprovare."},500);}
 });
