@@ -564,7 +564,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
  <div id="alert7" role="status" aria-live="polite" class="notice7 hide7"></div>
  <div class="panel7 safety7"><strong>Versione di sviluppo:</strong> questa pagina è separata dal sito principale. Ogni inserimento, modifica o eliminazione effettuata qui agisce però sul <strong>database reale</strong> di Supabase. Usare soltanto dati di test finché i moduli non sono stati collaudati. Non usare chiavi <code>service_role</code> o segrete.</div>
  <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><label>Password<input type="password" id="password7" required autocomplete="current-password"></label><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con la tua email e la password personale.</p><p><a href="reset-password.html">Primo accesso / Password dimenticata?</a></p><p class="muted7">Per il primo accesso apri il link ricevuto nell’invito della Segreteria.</p></section>
- <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Area di lavoro <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
+ <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Area di lavoro <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="notificheCampana7" aria-label="Notifiche">🔔 Notifiche</button><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
  <div class="layout7"><nav class="sidebar7" aria-label="Menu del gestionale" style="display:block!important;width:100%;"><strong style="padding:8px;display:block">Menu funzioni</strong><div id="nav7" class="navInner7" style="display:grid!important;"></div></nav><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Dashboard · Dati reali</h2><p class="muted7">Gli elenchi mostrano solo i dati che Supabase consente di leggere al tuo account. I contatori sono limitati ai record caricati.</p><div class="stack7" id="stats7"></div><p class="muted7" style="margin-top:18px">Seleziona una sezione dal menu. Le operazioni sono protette dalle regole RLS sul server; la schermata, da sola, non sostituisce tali regole.</p></section>
  <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Ricarica elenco</button></div><p id="moduleHelp7" class="muted7"></p>
@@ -1476,7 +1476,7 @@ async function loadProfile(){
  if(!authorizedRoles7.some(r=>allowed.includes(r)))throw Error(APP_VARIANT_7K?.desc||'Area non autorizzata.');
  const saved=sessionStorage.getItem(SESSION_KEY+'_role_'+session.user.id);
  role=authorizedRoles7.includes(saved)?saved:allowed.find(r=>authorizedRoles7.includes(r));
- mostraRuolo7();show('app7');show('loginBox7',false);renderNav();
+ mostraRuolo7();show('app7');show('loginBox7',false);renderNav();notificheStart7();
 }
 $('rolePicker7').onchange=async()=>{
  const picker=$('rolePicker7'),next=picker.value;
@@ -3807,7 +3807,108 @@ async function logIn(e){
  }catch(err){storeSession(null);show('app7',false);show('loginBox7',true);notify('Accesso non riuscito: '+err.message,'error')}
  finally{btn.disabled=false}
 }
+
+/* Centro notifiche personale; consegna push esterna non ancora attiva. */
+const NOTIFICHE_CAT7={allenamenti:'Nuovi allenamenti',trasferte:'Gare e trasferte',modifiche:'Modifiche e annullamenti',adesioni:'Adesioni e disdette',trasporto:'Trasporto',comunicazioni:'Comunicazioni',video:'Materiali e video',promemoria:'Promemoria',assegnazioni:'Assegnazioni'};
+let notificheTimer7=null,notificheBusy7=false,notificheViewSerial7=0;
+const notificheDialog7=document.createElement('dialog');
+notificheDialog7.id='notificheDialog7';
+notificheDialog7.style.cssText='width:min(94vw,620px);max-height:86dvh;overflow:auto;border:1px solid #aaa;border-radius:12px;padding:18px;background:var(--panel,#fff);color:var(--text,#222);';
+document.body.append(notificheDialog7);
+function notificaBtn7(label,fn){const b=text('button',label);b.type='button';b.onclick=fn;return b;}
+function notificaAccount7(){return session?.user?.id||null}
+async function notificheReq7(t,params={},opts={}){
+ const uid=notificaAccount7();if(!uid)throw Error('Accedi di nuovo.');
+ await ensureFresh();if(uid!==notificaAccount7())throw Error('Sessione cambiata.');
+ const r=await rawReq('/rest/v1/'+t+'?'+readQuery({...params,utente_id:'eq.'+uid}),opts);
+ if(uid!==notificaAccount7())throw Error('Sessione cambiata.');
+ return r;
+}
+async function notificheBadge7(){
+ if(notificheBusy7||!notificaAccount7()||document.hidden)return;
+ notificheBusy7=true;const uid=notificaAccount7();
+ try{const r=await notificheReq7('notifiche_7k',{select:'id',letta_il:'is.null',limit:'101'});if(uid===notificaAccount7())$('notificheCampana7').textContent='🔔 Notifiche'+(r.length?' ('+(r.length>100?'100+':r.length)+')':'');}
+ catch(e){if(uid===notificaAccount7())$('notificheCampana7').textContent='🔔 Notifiche · !';}
+ finally{notificheBusy7=false;}
+}
+function notificheStop7(){clearInterval(notificheTimer7);notificheTimer7=null;++notificheViewSerial7;notificheDialog7.close();notificheDialog7.replaceChildren();$('notificheCampana7').textContent='🔔 Notifiche';}
+function notificheStart7(){clearInterval(notificheTimer7);void notificheBadge7();notificheTimer7=setInterval(()=>void notificheBadge7(),45000);}
+function notificaPanel7(titolo){
+ notificheDialog7.replaceChildren();const bar=text('div','','actions7');bar.style.justifyContent='space-between';bar.append(text('h2',titolo),notificaBtn7('Chiudi',()=>notificheDialog7.close()));notificheDialog7.append(bar);
+ if(!notificheDialog7.open)notificheDialog7.showModal();
+ return notificheDialog7;
+}
+function notificaDestinazione7(n){
+ const o=n.origine;
+ if(role==='autista')return null;
+ if(role==='atleta')return ['uscite','adesioni_uscite_extra','prenotazioni_pulmini'].includes(o)?'trasferte_extra7':['allenamenti','risposte_allenamenti'].includes(o)?'risposte_allenamenti':null;
+ if(role==='genitore')return ['uscite','adesioni_uscite_extra','prenotazioni_pulmini'].includes(o)?'trasferte_extra7':['allenamenti','risposte_allenamenti'].includes(o)?'risposte_allenamenti':SCHEMA[o]?.read.includes(role)?o:null;
+ if(role==='allenatore')return o==='risposte_allenamenti'?'appello7':['adesioni_uscite_extra','prenotazioni_pulmini'].includes(o)?'uscite':['allenamenti','uscite','comunicazioni','materiali'].includes(o)?o:null;
+ return SCHEMA[o]?.read.includes(role)?o:['adesioni_uscite_extra','prenotazioni_pulmini'].includes(o)?'uscite':null;
+}
+async function notificaSegna7(id=null){
+ await notificheReq7('notifiche_7k',{letta_il:'is.null',...(id?{id:'eq.'+id}:{})},{method:'PATCH',body:{letta_il:new Date().toISOString()},prefer:'return=minimal'});
+ void notificheBadge7();
+}
+async function notificheApri7(offset=0){
+ const serial=++notificheViewSerial7,uid=notificaAccount7();if(!uid)return;
+ const root=notificaPanel7('🔔 Notifiche');
+ const toolbar=text('div','','actions7');
+ toolbar.append(notificaBtn7('Impostazioni',()=>void notificheImpostazioni7()),notificaBtn7('Aggiorna',()=>void notificheApri7(offset)),notificaBtn7('Segna tutte come lette',async()=>{try{await notificaSegna7();if(uid===notificaAccount7()&&serial===notificheViewSerial7)await notificheApri7(offset);}catch(e){notify(e.message,'error');}}));root.append(toolbar);
+ const list=text('div','Caricamento…');root.append(list);
+ try{
+ const r=await notificheReq7('notifiche_7k',{select:'id,categoria,titolo,messaggio,origine,evento_id,atleta_id,creata_il,letta_il',order:'creata_il.desc,id.desc',limit:'51',offset:String(offset)});
+ if(uid!==notificaAccount7()||serial!==notificheViewSerial7||!root.open)return;
+ list.replaceChildren();
+ if(!r.length)list.append(text('p','Nessuna notifica in questa pagina.'));
+ for(const n of r.slice(0,50)){
+  const card=text('section','','scheda-riepilogo7');card.style.cssText='margin:10px 0;padding:12px;border:1px solid #bbb;border-radius:8px;';
+  card.append(text('h3',(n.letta_il?'':'● ')+n.titolo),text('p',n.messaggio),text('small',new Date(n.creata_il).toLocaleString('it-IT',{timeZone:'Europe/Rome'})+' · '+(NOTIFICHE_CAT7[n.categoria]||n.categoria),'muted7'));
+  const actions=text('div','','actions7');
+  if(!n.letta_il)actions.append(notificaBtn7('Segna letta',async()=>{try{await notificaSegna7(n.id);if(uid===notificaAccount7()&&serial===notificheViewSerial7)await notificheApri7(offset);}catch(e){notify(e.message,'error');}}));
+  const dest=notificaDestinazione7(n);
+  if(dest)actions.append(notificaBtn7('Vai alla sezione',async()=>{try{if(!n.letta_il)await notificaSegna7(n.id);if(uid!==notificaAccount7()||serial!==notificheViewSerial7)return;root.close();await openSection(dest);}catch(e){notify(e.message,'error');}}));
+  card.append(actions);list.append(card);
+ }
+ const pages=text('div','','actions7');if(offset>0)pages.append(notificaBtn7('Precedenti',()=>void notificheApri7(Math.max(0,offset-50))));if(r.length>50)pages.append(notificaBtn7('Successive',()=>void notificheApri7(offset+50)));list.append(pages);
+ void notificheBadge7();
+ }catch(e){if(serial===notificheViewSerial7)list.textContent='Notifiche non disponibili: '+e.message;}
+}
+async function notificheImpostazioni7(){
+ const serial=++notificheViewSerial7,uid=notificaAccount7();if(!uid)return;
+ const root=notificaPanel7('⚙️ Impostazioni notifiche');root.append(notificaBtn7('← Torna alle notifiche',()=>void notificheApri7()));
+ root.append(text('p','Gli avvisi restano nello storico anche con le push disattivate. Le preferenze valgono per tutte le app dello stesso account. La consegna sul telefono ad app chiusa non è ancora attiva.','muted7'));
+ const form=document.createElement('form');root.append(form);form.append(text('p','Caricamento…'));
+ try{
+ const rows=await notificheReq7('preferenze_notifiche_7k',{select:'push_attive,categorie_disattivate,silenzio_da,silenzio_a'});
+ if(uid!==notificaAccount7()||serial!==notificheViewSerial7||!root.open)return;
+ const p=rows[0]||{push_attive:true,categorie_disattivate:[],silenzio_da:null,silenzio_a:null};form.replaceChildren();
+ function check(label,value){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=value;l.style.cssText='display:flex;align-items:center;gap:12px;padding:9px 0;';l.append(c,document.createTextNode(label));form.append(l);return c;}
+ const push=check('Notifiche push sul telefono',p.push_attive);form.append(text('h3','Categorie push'));
+ const checks=Object.entries(NOTIFICHE_CAT7).map(([k,label])=>[k,check(label,!p.categorie_disattivate.includes(k))]);
+ form.append(text('h3','Orario silenzioso (ora italiana)'));
+ const quiet=check('Attiva fascia di silenzio',!!p.silenzio_da);
+ function time(label,val){const l=document.createElement('label'),i=document.createElement('input');i.type='time';i.value=val;l.append(document.createTextNode(label+' '),i);l.style.cssText='display:block;margin:10px 0;';form.append(l);return i;}
+ const da=time('Dalle',(p.silenzio_da||'22:00').slice(0,5)),a=time('Alle',(p.silenzio_a||'07:00').slice(0,5));
+ const sync=()=>{da.disabled=a.disabled=!quiet.checked;};quiet.onchange=sync;sync();
+ const save=text('button','Salva preferenze','primary7');save.type='submit';form.append(save);const status=text('p','');form.append(status);
+ form.onsubmit=async ev=>{ev.preventDefault();if(uid!==notificaAccount7()||serial!==notificheViewSerial7)return;
+ if(quiet.checked&&(!da.value||!a.value||da.value===a.value)){status.textContent='Seleziona due orari diversi.';return;}
+ save.disabled=true;
+ try{
+ const body={push_attive:push.checked,categorie_disattivate:checks.filter(([,c])=>!c.checked).map(([k])=>k),silenzio_da:quiet.checked?da.value:null,silenzio_a:quiet.checked?a.value:null};
+ const changed=await notificheReq7('preferenze_notifiche_7k',{select:'utente_id'},{method:'PATCH',body,prefer:'return=representation'});
+ if(!changed.length){await ensureFresh();if(uid!==notificaAccount7())throw Error('Sessione cambiata.');await rawReq('/rest/v1/preferenze_notifiche_7k',{method:'POST',body:{utente_id:uid,...body},prefer:'return=minimal'});}
+ status.textContent='Preferenze salvate.';
+ }catch(e){status.textContent='Impossibile salvare: '+e.message;}finally{save.disabled=false;}
+ };
+ }catch(e){if(serial===notificheViewSerial7)form.textContent='Preferenze non disponibili: '+e.message;}
+}
+$('notificheCampana7').onclick=()=>void notificheApri7();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void notificheBadge7();});
+
 async function logOut(){
+ notificheStop7();
  try{if(session?.access_token)await rawReq('/auth/v1/logout',{method:'POST'})}catch{}
  storeSession(null);role=null;authorizedRoles7=[];rows7=[];lookups.clear();displayLookups.clear();show('app7',false);show('loginBox7');$('password7').value='';notify('Disconnessione effettuata.','good');
 }
