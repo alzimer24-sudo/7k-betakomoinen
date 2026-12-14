@@ -660,6 +660,7 @@ async function ensureFresh(){
  storeSession({...s,expires_at:Date.now()+1000*(s.expires_in||3600)});
 }
 async function rest(table,{method='GET',filter='',body=null}={}){
+ if(role==='direttivo'&&method.toUpperCase()!=='GET')throw Error('Direttivo: sola lettura.');
  
 if(!SCHEMA[table] && !['adesioni_uscite_extra','scadenze_gruppo','anagrafica_allenatori','anagrafica_allenatori_gruppi','anagrafica_allenatori_atleti','anagrafica_autisti','atleta_account_7k','atleti_inviti_pendenti_7k','dotazioni_allenamenti_7k','saldo_allenamenti_7k'].includes(table))
   throw Error('Tabella non prevista nello schema caricato');
@@ -674,6 +675,24 @@ async function fetchTable(t,limit=TIME_LIMIT){const select=role==='allenatore'&&
 async function getLookup(t){
  if(lookups.has(t))return lookups.get(t);
  const promise=fetchTable(t,500).catch(err=>{lookups.delete(t);throw err});lookups.set(t,promise);return promise;
+}
+// Direttivo: stesso patrimonio informativo, senza operazioni di gestione.
+for(const m of Object.values(SCHEMA))if(m.read.includes('segreteria')&&!m.read.includes('direttivo'))m.read.push('direttivo');
+const direttivoExtra7={
+ anagrafica_allenatori:['Allenatori','Anagrafiche','id,nome,cognome,telefono,email,profilo_id'],
+ anagrafica_allenatori_gruppi:['Gruppi assegnati agli allenatori','Anagrafiche','allenatore_id,gruppo_id'],
+ anagrafica_allenatori_atleti:['Atleti individuali assegnati','Anagrafiche','allenatore_id,atleta_id'],
+ anagrafica_autisti:['Autisti','Anagrafiche','id,nome,cognome,telefono,email,profilo_id'],
+ atleta_account_7k:['Account personali atleti','Anagrafiche','utente_id,atleta_id'],
+ profili_ruoli_7k:['Ruoli aggiuntivi','Anagrafiche','utente_id,ruolo'],
+ adesioni_uscite_extra:['Adesioni trasferte e trasporto','Trasferte','uscita_id,atleta_id,genitore_id,risposta,usa_trasporto,aggiornato_il'],
+ scadenze_gruppo:['Scadenze e tariffe gruppi','Quote e pagamenti','gruppo_id,numero_rata,descrizione,data_scadenza,importo_senza_trasporto,importo_con_trasporto'],
+ saldo_allenamenti_7k:['Uscite allenamenti: saldo','Allenamenti','atleta_id,stagione_id,uscite_acquistate,uscite_utilizzate,assenze,appelli_registrati,uscite_residue'],
+ storico_adesioni_7k:['Storico adesioni','Allenamenti','origine,evento_id,atleta_id,autore_id,risposta_precedente,risposta_nuova,trasporto_precedente,trasporto_nuovo,registrato_il']
+};
+for(const [k,[label,group,cols]] of Object.entries(direttivoExtra7)){
+ if(!SCHEMA[k])SCHEMA[k]={label,group,view:true,read:['direttivo'],write:[],pk:[],fields:cols.split(',').map(nome=>({nome,tipo:'text'}))};
+ else if(!SCHEMA[k].read.includes('direttivo'))SCHEMA[k].read.push('direttivo');
 }
 function legalModules(){return Object.entries(SCHEMA).filter(([k,m])=>m.read.includes(role)).sort((a,b)=>a[1].group.localeCompare(b[1].group,'it')||a[1].label.localeCompare(b[1].label,'it'))}
 function canCreate(m){return m.write.includes(role) && !m.view;}
@@ -1439,11 +1458,11 @@ async function apriMioAtleta7(){
  }
 }
  function mostraRuolo7(){
- $('role7').textContent=ROLES[role];$('user7').textContent=session.user.email||'Account autenticato';
+ $('role7').textContent=role==='direttivo'?'Direttivo – Sola lettura':ROLES[role];$('user7').textContent=session.user.email||'Account autenticato';
  const picker=$('rolePicker7');picker.replaceChildren();
  for(const r of authorizedRoles7){const o=text('option',ROLES[r]);o.value=r;picker.append(o);}
  picker.value=role;show('rolePickerWrap7',authorizedRoles7.length>1);
- const area=role==='allenatore'?'7K Coach':role==='segreteria'?'7K Segreteria':role==='direttivo'?'7K Direttivo':'7K Club';
+ const area=role==='allenatore'?'7K Coach':role==='segreteria'?'7K Segreteria':role==='direttivo'?'7K Segreteria · Direttivo – Sola lettura':'7K Club';
  $('app7').querySelector('h1').textContent=area+' · 1.1 beta';
  document.title=area;
 }
@@ -1474,6 +1493,7 @@ $('rolePicker7').onchange=async()=>{
  }catch(e){picker.value=role;notify(e.message,'error');}finally{picker.disabled=false;}
 };
 async function openSection(key){
+ if(role==='direttivo'&&key!=='dashboard'&&!SCHEMA[key]?.read.includes('direttivo'))return;
  if(role==='allenatore'&&key==='appello7'){await apriAppello();return;}
  if(role==='allenatore'&&!['dashboard','allenamenti','atleti','uscite','comunicazioni','materiali'].includes(key))return;
  if(role==='autista'){await apriAutista7();return;}
@@ -1518,6 +1538,7 @@ async function dotazioni7Carica(){
 }
 async function loadDashboard(){
  const root=$('stats7');root.replaceChildren();
+ if(role==='direttivo'){const c=text('section','','scheda-riepilogo7');c.append(text('h3','Direttivo – Sola lettura'),text('p','Consulta anagrafiche, allenamenti, presenze, trasferte, quote e pagamenti. Non puoi modificare i dati o invitare utenti.'));root.append(c);}
  if(role==='allenatore'){
   const card=text('section','','scheda-riepilogo7');
   card.append(text('h3','Area Allenatore'),text('p','Gestisci gli allenamenti e consulta le adesioni dei tuoi atleti.','muted7'));
@@ -1776,6 +1797,7 @@ figlioCard.append(cardPresenze);
 
 }
 function moduleAdvice(t){
+ if(role==='direttivo')return 'Consultazione del Direttivo – sola lettura. Nessuna modifica o cancellazione dei dati.';
  const instructions={
  profili:'Gli utenti devono essere creati in Supabase Authentication. Qui i profili sono soltanto consultabili; per le associazioni si usano gli ID degli account. Non è consentito assegnare ruoli dal browser.',
  stagioni:'Le stagioni archiviate restano consultabili secondo i permessi del database. Questa pagina non offre la cancellazione di stagioni.',
@@ -2155,7 +2177,7 @@ if(key==='risposte_allenamenti' && role==='genitore'){
      catch(e){erroreScadenzeGruppi7=e.message;}
      if(id!==loadSerial||section!==key)return;
    }
-   if(key==='anagrafica_genitori'&&role==='segreteria'){
+   if(key==='anagrafica_genitori'&&['segreteria','direttivo'].includes(role)){
     const [legami,atleti]=await Promise.all([fetchTable('anagrafica_genitori_atleti',1000),fetchTable('atleti',1000)]);
     if(id!==loadSerial||section!==key)return;
     data.forEach(g=>{g._figli=legami.filter(l=>l.genitore_anagrafica_id===g.id).map(l=>atleti.find(a=>a.id===l.atleta_id)).filter(Boolean).map(a=>formatLabel('atleti',a)).join(' · ');});
@@ -2228,8 +2250,8 @@ function renderDataTable(){
  $('count7').textContent=`${filtered.length} record mostrati${rows7.length>=TIME_LIMIT?' (primi '+TIME_LIMIT+')':''}`;
  $('limitNotice7').textContent=rows7.length>=TIME_LIMIT?'Risultati limitati ai primi 300 record: non considerare l’elenco esaustivo. Per gli elenchi più lunghi servirà la paginazione.':'';
  const box=$('table7');box.replaceChildren();
- if(t==='anagrafica_genitori'&&role==='segreteria'){
-  for(const g of filtered){const card=text('section','','stat7');card.append(text('h3',formatLabel(t,g)),text('p','Figli: '+(g._figli||'Nessun collegamento')),text('p','Telefono: '+(g.telefono||'—')),text('p','Email: '+(g.email||'—')));const b=text('button','Modifica');b.type='button';b.onclick=()=>void buildForm(t,g);card.append(b);box.append(card);}
+ if(t==='anagrafica_genitori'&&['segreteria','direttivo'].includes(role)){
+  for(const g of filtered){const card=text('section','','stat7');card.append(text('h3',formatLabel(t,g)),text('p','Figli: '+(g._figli||'Nessun collegamento')),text('p','Telefono: '+(g.telefono||'—')),text('p','Email: '+(g.email||'—')));if(role==='segreteria'){const b=text('button','Modifica');b.type='button';b.onclick=()=>void buildForm(t,g);card.append(b);}box.append(card);}
   if(!filtered.length)box.append(text('p','Nessun genitore trovato.'));return;
  }
  if(t==='atleti'&&role==='segreteria'){
