@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "483133817270",
+    "project_id": "k-racing-cb519",
+    "storage_bucket": "k-racing-cb519.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:483133817270:android:7ca7039cc82fcb67b04117",
+        "android_client_info": {
+          "package_name": "it.komoinen.racing.club"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRo3JNt4t_6NH575CayO5UcOFoVrFQxpQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:483133817270:android:b094592bf8a6a85eb04117",
+        "android_client_info": {
+          "package_name": "it.komoinen.racing.coach"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRo3JNt4t_6NH575CayO5UcOFoVrFQxpQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:483133817270:android:bd4bb71b96340f5db04117",
+        "android_client_info": {
+          "package_name": "it.komoinen.racing.segreteria"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDRo3JNt4t_6NH575CayO5UcOFoVrFQxpQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
