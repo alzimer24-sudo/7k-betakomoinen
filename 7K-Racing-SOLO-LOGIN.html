@@ -684,11 +684,11 @@ if(!SCHEMA[table] && !['adesioni_uscite_extra','scadenze_gruppo','anagrafica_all
 }
 function readQuery(query){return new URLSearchParams(query).toString()}
 // I record amministrativi legacy non sono contenuti tecnici e non vanno esposti nell'elenco materiali.
-function isMaterialeAmministrativo7(r){return /ATLETA_PACCHETTO/i.test(String(r?.descrizione??''));}
+function isMaterialeAmministrativo7(r){return /ATLETA_PACCHETTO|PACCHETTO_QUOTA_7K/i.test(String(r?.descrizione??''));}
 async function fetchTable(t,limit=TIME_LIMIT){
  const select=role==='allenatore'&&t==='atleti'?'id,nome,cognome,gruppo_id,stagione_id':role==='allenatore'&&t==='gruppi'?'id,nome,stagione_id':'*';
  const query={select,limit:String(limit)};
- if(t==='materiali')query.or='(descrizione.is.null,descrizione.not.ilike.*ATLETA_PACCHETTO*)';
+ if(t==='materiali')query.or='(descrizione.is.null,and(descrizione.not.ilike.*ATLETA_PACCHETTO*,descrizione.not.ilike.*PACCHETTO_QUOTA_7K*))';
  const rows=await rest(t,{filter:readQuery(query)});
  return t==='materiali'?rows.filter(r=>!isMaterialeAmministrativo7(r)):rows;
 }
