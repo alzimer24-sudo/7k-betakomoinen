@@ -734,6 +734,19 @@ async function fetchArchivioAmministrativo7(kind){
  }
  return records;
 }
+// Scritture amministrative indipendenti dalla tabella dei materiali sportivi.
+async function scriviArchivioAmministrativo7(kind,op,payload={},original=null){
+ if(role!=='segreteria')throw Error('Archivio riservato alla Segreteria.');
+ const table=kind==='atleti'?'atleta_pacchetti_amministrativi_7k':kind==='catalogo'?'catalogo_pacchetti_quote_7k':null;
+ if(!table||!['POST','PATCH','DELETE'].includes(op))throw Error('Operazione non valida.');
+ if(op==='DELETE'){if(!original?.id)throw Error('Record mancante.');return rest(table,{method:'DELETE',filter:readQuery({id:'eq.'+original.id,select:'*'})});}
+ if(op==='PATCH'&&!original?.id)throw Error('Record mancante.');
+ const record={gruppo_id:null,file_path:null,...original,...payload,id:original?.id||crypto.randomUUID(),creato_il:original?.creato_il||new Date().toISOString()};
+ const match=String(record.descrizione||'').match(kind==='atleti'?/^ATLETA_PACCHETTO_7K:([0-9a-fA-F-]{36}):([\s\S]+)$/:/^PACCHETTO_QUOTA_7K:([\s\S]+)$/);
+ if(!match)throw Error('Formato amministrativo non valido.');
+ const body={id:record.id,stagione_id:record.stagione_id,creato_il:record.creato_il,record_originale:record,dati:JSON.parse(match[kind==='atleti'?2:1]),...(kind==='atleti'?{atleta_id:match[1]}:{titolo:record.titolo})};
+ return rest(table,{method:op,filter:op==='PATCH'?readQuery({id:'eq.'+record.id,select:'*'}):'select=*',body});
+}
 async function fetchArchiviAmministrativi7(){const [a,b]=await Promise.all([fetchArchivioAmministrativo7('atleti'),fetchArchivioAmministrativo7('catalogo')]);return [...a,...b];}
 async function getLookup(t){
  if(lookups.has(t))return lookups.get(t);
@@ -3755,8 +3768,8 @@ function pacchettiQuote7Modulo(r=null){
   pacchettiQuote7Busy=true;save.disabled=true;
   try{
    const result=r
-    ?await rest('materiali',{method:'PATCH',filter:readQuery({id:'eq.'+r.id,select:'*'}),body:payload})
-    :await rest('materiali',{method:'POST',filter:'select=*',body:payload});
+    ?await scriviArchivioAmministrativo7('catalogo','PATCH',payload,r)
+    :await scriviArchivioAmministrativo7('catalogo','POST',payload);
    if(!Array.isArray(result)||result.length!==1)throw Error('Salvataggio non confermato da Supabase.');
    pacchettiQuote7Pulisci();await pacchettiQuote7Carica();
    notify('Pacchetto salvato correttamente su Supabase.','good');
@@ -3770,7 +3783,7 @@ async function pacchettiQuote7Elimina(r){
  if(!confirm('Eliminare il pacchetto «'+(r.titolo||'')+'»?'))return;
  pacchettiQuote7Busy=true;
  try{
-  const data=await rest('materiali',{method:'DELETE',filter:readQuery({id:'eq.'+r.id,select:'*'})});
+  const data=await scriviArchivioAmministrativo7('catalogo','DELETE',{},r);
   if(!Array.isArray(data)||data.length!==1)throw Error('Eliminazione non confermata da Supabase.');
   await pacchettiQuote7Carica();notify('Pacchetto eliminato.','good');
  }catch(err){notify('Eliminazione non riuscita: '+err.message,'error');}
@@ -4044,8 +4057,8 @@ function atleti7Modulo(a=null){
    // Pacchetto e categoria.
    const payloadExtra={stagione_id:stagioneId,titolo:nome+' '+cognome,descrizione:ATLETI7_MARCATORE+atleta.id+':'+JSON.stringify({pacchetto_id:pacchetto.id,pacchetto_nome:pacchetto.titolo||'',categoria,rate:rateAtleta,preiscrizione:sceltaPreiscrizione.value==='con',pulmino:sceltaPulmino.value,secondoFiglio:flagSconto.checked===true}),url:'https://7kracing.invalid/atleta',tipo:'documento'};
    const resExtra=info.extraRec
-    ?await rest('materiali',{method:'PATCH',filter:readQuery({id:'eq.'+info.extraRec.id,select:'*'}),body:payloadExtra})
-    :await rest('materiali',{method:'POST',filter:'select=*',body:payloadExtra});
+    ?await scriviArchivioAmministrativo7('atleti','PATCH',payloadExtra,info.extraRec)
+    :await scriviArchivioAmministrativo7('atleti','POST',payloadExtra);
    if(!Array.isArray(resExtra)||resExtra.length!==1)throw Error('Salvataggio pacchetto/categoria non confermato da Supabase.');
    atleti7Pulisci();await atleti7Carica();
    notify('Atleta salvato correttamente su Supabase.','good');
@@ -4084,15 +4097,15 @@ async function atleti7Elimina(a){
   try{
    const data=await rest('atleti',{method:'DELETE',filter:readQuery({id:'eq.'+a.id,select:'*'})});
    if(!Array.isArray(data)||data.length!==1)throw Error('Eliminazione non confermata da Supabase.');
-   if(info.extraRec)await cancellaCollegati('materiali','id',info.extraRec.id);
+   if(info.extraRec)await cancellaCollegati('atleta_pacchetti_amministrativi_7k','id',info.extraRec.id);
   }catch(erroreEliminazione){
    // Alcuni dati collegati (es. adesioni alle uscite) possono non essere
    // cancellabili con i permessi della segreteria: in quel caso l'atleta
    // viene marcato come eliminato e sparisce dall'elenco.
    const descrizione=ATLETI7_MARCATORE+a.id+':'+JSON.stringify({pacchetto_id:info.extra.pacchetto_id,pacchetto_nome:info.extra.pacchetto_nome,categoria:info.extra.categoria,rate:info.extra.rate,preiscrizione:info.extra.preiscrizione===true,pulmino:info.extra.pulmino||'no',secondoFiglio:info.extra.secondoFiglio===true,eliminato:true});
    const res=info.extraRec
-    ?await rest('materiali',{method:'PATCH',filter:readQuery({id:'eq.'+info.extraRec.id,select:'*'}),body:{descrizione}})
-    :await rest('materiali',{method:'POST',filter:'select=*',body:{stagione_id:a.stagione_id,titolo:((a.cognome||'')+' '+(a.nome||'')).trim()||'Atleta',descrizione,url:'https://7kracing.invalid/atleta',tipo:'documento'}});
+    ?await scriviArchivioAmministrativo7('atleti','PATCH',{descrizione},info.extraRec)
+    :await scriviArchivioAmministrativo7('atleti','POST',{stagione_id:a.stagione_id,titolo:((a.cognome||'')+' '+(a.nome||'')).trim()||'Atleta',descrizione,url:'https://7kracing.invalid/atleta',tipo:'documento'});
    if(!Array.isArray(res)||res.length!==1)throw erroreEliminazione;
   }
   await atleti7Carica();notify('Atleta eliminato.','good');
@@ -4140,7 +4153,7 @@ function atleti7Render(){
      const nuoveRate=rateAtletaElenco.map((r,i)=>i===indice?{...r,pagata:flag.checked}:r);
      try{
       const payload={stagione_id:info.extraRec.stagione_id,titolo:info.extraRec.titolo,descrizione:ATLETI7_MARCATORE+a.id+':'+JSON.stringify({pacchetto_id:info.extra.pacchetto_id,pacchetto_nome:info.extra.pacchetto_nome,categoria:info.extra.categoria,rate:nuoveRate,preiscrizione:info.extra.preiscrizione===true,pulmino:info.extra.pulmino||'no',secondoFiglio:info.extra.secondoFiglio===true}),url:info.extraRec.url,tipo:info.extraRec.tipo};
-      const res=await rest('materiali',{method:'PATCH',filter:readQuery({id:'eq.'+info.extraRec.id,select:'*'}),body:payload});
+      const res=await scriviArchivioAmministrativo7('atleti','PATCH',payload,info.extraRec);
       if(!Array.isArray(res)||res.length!==1)throw Error('Salvataggio non confermato da Supabase.');
       notify(flag.checked?'Rata segnata come pagata.':'Rata segnata come da pagare.','good');
       await atleti7Carica();
