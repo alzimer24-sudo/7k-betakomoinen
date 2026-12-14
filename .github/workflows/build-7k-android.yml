@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/build-7k-android.yml'
+      - 'firebase/**'
 permissions:
   contents: read
 jobs:
@@ -40,15 +41,15 @@ jobs:
           include ':app'
           EOF
           cat > app/build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.7.3' }
+          plugins { id 'com.android.application' version '8.7.3'; id 'com.google.gms.google-services' version '4.4.2' }
           android {
             namespace 'it.komoinen.racing'
             compileSdk 35
             defaultConfig {
               minSdk 23
               targetSdk 34
-              versionCode 2
-              versionName '1.1-beta'
+              versionCode 3
+              versionName '1.2-beta'
             }
             flavorDimensions 'area'
             productFlavors {
@@ -59,11 +60,22 @@ jobs:
             buildFeatures { buildConfig true }
             compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
+          dependencies {
+            implementation platform('com.google.firebase:firebase-bom:33.7.0')
+            implementation 'com.google.firebase:firebase-messaging'
+            implementation 'androidx.webkit:webkit:1.12.1'
+          }
           EOF
+          printf 'android.useAndroidX=true\n' > gradle.properties
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
           <uses-permission android:name="android.permission.INTERNET"/>
+          <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
           <application android:label="@string/app_name" android:icon="@drawable/app_icon" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false" android:allowBackup="false">
+          <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false"/>
+          <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
+          <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="7k_avvisi"/>
+          <service android:name=".PushService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter></service>
           <activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity>
           </application></manifest>
           EOF
@@ -77,6 +89,16 @@ jobs:
           cat > app/src/main/java/it/komoinen/racing/MainActivity.java <<'EOF'
           package it.komoinen.racing;
           import android.app.Activity;
+          import android.app.NotificationManager;
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.os.Build;
+          import androidx.webkit.WebViewCompat;
+          import androidx.webkit.WebViewFeature;
+          import androidx.webkit.JavaScriptReplyProxy;
+          import com.google.firebase.messaging.FirebaseMessaging;
+          import org.json.JSONObject;
+          import java.util.Collections;
           import android.os.Bundle;
           import android.content.Intent;
           import android.net.Uri;
@@ -84,6 +106,62 @@ jobs:
           public class MainActivity extends Activity {
             private WebView web;
             private ValueCallback<Uri[]> chooser;
+            private int epoch;
+            private JavaScriptReplyProxy pendingReply;
+            private int pendingGeneration, pendingEpoch;
+            private boolean optedIn(){return getSharedPreferences("push7k",MODE_PRIVATE).getBoolean("enabled",false);}
+            private void setOptedIn(boolean value){getSharedPreferences("push7k",MODE_PRIVATE).edit().putBoolean("enabled",value).apply();}
+            private boolean permitted(){return (Build.VERSION.SDK_INT<33||checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)&&(Build.VERSION.SDK_INT<24||getSystemService(NotificationManager.class).areNotificationsEnabled());}
+            private void answer(JavaScriptReplyProxy proxy,int generation,String token){
+              try{JSONObject value=new JSONObject();value.put("generation",generation);value.put("token",token);proxy.postMessage(value.toString());}catch(Exception ignored){}
+            }
+            private void token(JavaScriptReplyProxy proxy,int generation,int requestEpoch){
+              if(!optedIn()||!permitted()){answer(proxy,generation,"");return;}
+              FirebaseMessaging messaging=FirebaseMessaging.getInstance();
+              messaging.setAutoInitEnabled(true);
+              messaging.getToken().addOnCompleteListener(this,task->{
+                if(requestEpoch!=epoch||web==null||web.getUrl()==null||!internal(Uri.parse(web.getUrl()))){
+                  if(!optedIn())messaging.deleteToken();
+                  return;
+                }
+                answer(proxy,generation,task.isSuccessful()&&task.getResult()!=null?task.getResult():"");
+              });
+            }
+            private void setupPush(){
+              PushService.channel(this);
+              if(!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))return;
+              WebViewCompat.addWebMessageListener(web,"Push7K",Collections.singleton("https://alzimer24-sudo.github.io"),(view,message,origin,main,proxy)->{
+                if(!main||!"https".equals(origin.getScheme())||!"alzimer24-sudo.github.io".equals(origin.getHost())||view.getUrl()==null||!internal(Uri.parse(view.getUrl())))return;
+                try{
+                  String data=message.getData();if(data==null||data.length()>1024)return;
+                  JSONObject request=new JSONObject(data);String action=request.optString("action");
+                  int generation=request.optInt("generation",-1);
+                  if("disable".equals(action)){
+                    ++epoch;pendingReply=null;setOptedIn(false);
+                    FirebaseMessaging.getInstance().setAutoInitEnabled(false);
+                    FirebaseMessaging.getInstance().deleteToken();
+                    getSystemService(NotificationManager.class).cancelAll();
+                  }else if(generation>=0&&"token".equals(action)){
+                    token(proxy,generation,epoch);
+                  }else if(generation>=0&&"enable".equals(action)){
+                    if(pendingReply!=null){answer(proxy,generation,"");return;}
+                    if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+                      pendingReply=proxy;pendingGeneration=generation;pendingEpoch=epoch;
+                      requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},72);
+                    }else if(permitted()){
+                      setOptedIn(true);token(proxy,generation,epoch);
+                    }else{answer(proxy,generation,"");}
+                  }
+                }catch(Exception ignored){}
+              });
+            }
+            @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+              super.onRequestPermissionsResult(code,permissions,results);
+              if(code!=72||pendingReply==null)return;
+              JavaScriptReplyProxy proxy=pendingReply;int generation=pendingGeneration,requestEpoch=pendingEpoch;pendingReply=null;
+              if(requestEpoch!=epoch)return;
+              if(permitted()){setOptedIn(true);token(proxy,generation,requestEpoch);}else{answer(proxy,generation,"");}
+            }
             private static final String HOME="https://alzimer24-sudo.github.io/7k-betakomoinen/7K-Racing-SOLO-LOGIN.html?app="+BuildConfig.AREA;
             private boolean internal(Uri u){
               return "https".equals(u.getScheme()) && "alzimer24-sudo.github.io".equals(u.getHost()) && "/7k-betakomoinen/7K-Racing-SOLO-LOGIN.html".equals(u.getPath()) && BuildConfig.AREA.equals(u.getQueryParameter("app"));
@@ -106,14 +184,75 @@ jobs:
                   try{startActivityForResult(p.createIntent(),71);}catch(Exception e){chooser.onReceiveValue(null);chooser=null;}return true;
                 }
               });
+              setupPush();
               if(b==null||web.restoreState(b)==null)web.loadUrl(HOME);
             }
             @Override protected void onActivityResult(int r,int c,Intent d){super.onActivityResult(r,c,d);if(r==71&&chooser!=null){chooser.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(c,d));chooser=null;}}
             @Override protected void onSaveInstanceState(Bundle b){web.saveState(b);super.onSaveInstanceState(b);}
             @Override public void onBackPressed(){if(web.canGoBack())web.goBack();else super.onBackPressed();}
-            @Override protected void onDestroy(){if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}if(web!=null)web.destroy();super.onDestroy();}
+            @Override protected void onDestroy(){if(chooser!=null){chooser.onReceiveValue(null);chooser=null;}++epoch;pendingReply=null;if(web!=null){web.destroy();web=null;}super.onDestroy();}
           }
           EOF
+          cat > app/src/main/java/it/komoinen/racing/PushService.java <<'EOF'
+          package it.komoinen.racing;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.os.Build;
+          import com.google.firebase.messaging.FirebaseMessagingService;
+          import com.google.firebase.messaging.RemoteMessage;
+          public class PushService extends FirebaseMessagingService {
+            static final String CHANNEL="7k_avvisi";
+            static void channel(Context c){
+              if(Build.VERSION.SDK_INT>=26)c.getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"Avvisi 7K",NotificationManager.IMPORTANCE_DEFAULT));
+            }
+            @Override public void onMessageReceived(RemoteMessage message){
+              if(!getSharedPreferences("push7k",MODE_PRIVATE).getBoolean("enabled",false))return;
+              NotificationManager manager=getSystemService(NotificationManager.class);
+              if(Build.VERSION.SDK_INT>=24&&!manager.areNotificationsEnabled())return;
+              channel(this);
+              Intent open=new Intent(this,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP);
+              PendingIntent click=PendingIntent.getActivity(this,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+              Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
+              b.setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("7K Racing").setContentText("Hai un nuovo avviso. Apri 7K per consultarlo.").setContentIntent(click).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE);
+              String id=message.getData().get("notifica_id");
+              manager.notify(id==null?7:id.hashCode(),b.build());
+            }
+          }
+          EOF
+      - name: Configure Firebase for the three apps
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, sys
+          root = pathlib.Path("android-build/app")
+          combined = pathlib.Path("firebase/google-services.json")
+          secret = os.environ.get("GOOGLE_SERVICES_JSON", "").strip()
+          try:
+              for area in ("segreteria", "coach", "club"):
+                  package = "it.komoinen.racing." + area
+                  specific = pathlib.Path("firebase") / area / "google-services.json"
+                  raw = specific.read_text() if specific.is_file() else (secret or (combined.read_text() if combined.is_file() else ""))
+                  if not raw:
+                      raise ValueError("Configurazione Android Firebase assente")
+                  cfg = json.loads(raw)
+                  if cfg.get("project_info", {}).get("project_id") != "k-racing-cb519":
+                      raise ValueError("Progetto Firebase non corrispondente")
+                  clients = [c for c in cfg.get("client", []) if c.get("client_info", {}).get("android_client_info", {}).get("package_name") == package]
+                  if len(clients) != 1 or not clients[0].get("client_info", {}).get("mobilesdk_app_id") or not clients[0].get("api_key"):
+                      raise ValueError("Configurazione mancante per " + package)
+                  target = root / "src" / area / "google-services.json"
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_text(json.dumps({**cfg, "client": clients}))
+          except (ValueError, KeyError, OSError) as exc:
+              print("Firebase non configurato: verificare i file Android delle tre app e il secret GOOGLE_SERVICES_JSON.", file=sys.stderr)
+              sys.exit(1)
+          PY
       - name: Build and verify APKs
         working-directory: android-build
         run: |
@@ -127,6 +266,6 @@ jobs:
           cd ../apk-output && sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: 7K-Android-1.1-beta-APK
+          name: 7K-Android-1.2-beta-APK
           path: apk-output/
           if-no-files-found: error
