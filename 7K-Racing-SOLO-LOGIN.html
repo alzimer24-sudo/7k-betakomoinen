@@ -2857,14 +2857,33 @@ async function mostraFinanzeAtleta7(area,atleta){
        for(const {q,rate,versamenti} of dati){
          const scheda=text('section','','stat7'),pagato=versamenti.reduce((n,v)=>n+cent7(v.importo),0),residuo=cent7(q.importo_totale)-pagato;
          scheda.append(text('h4',q.descrizione||'Quota'),text('p','Dovuto: '+valuta7(q.importo_totale)+' · Versato: '+valuta7(pagato/100)+' · Residuo: '+valuta7(residuo/100)));
-         for(const rata of rate){const somma=versamenti.filter(v=>v.rata_id===rata.id).reduce((n,v)=>n+cent7(v.importo),0);scheda.append(text('p','Rata '+rata.numero_rata+' · '+dd7(rata.data_scadenza)+' · '+valuta7(rata.importo)+' · '+(somma>=cent7(rata.importo)?'Pagata':'Residuo '+valuta7((cent7(rata.importo)-somma)/100))));}
+         const rateCoerenti=rate.reduce((n,r)=>n+cent7(r.importo),0)===cent7(q.importo_totale)&&!versamenti.some(v=>!v.rata_id||!rate.some(r=>r.id===v.rata_id))&&rate.every(r=>versamenti.filter(v=>v.rata_id===r.id).reduce((n,v)=>n+cent7(v.importo),0)<=cent7(r.importo));
+         if(rate.length&&!rateCoerenti)scheda.append(text('p','Rate o versamenti precedenti da verificare in Contabilità.','atleta7-warning'));
+         for(const rata of rate){
+           const somma=versamenti.filter(v=>v.rata_id===rata.id).reduce((n,v)=>n+cent7(v.importo),0),mancante=cent7(rata.importo)-somma;
+           const riga=text('div','','stat7');riga.append(text('p','Rata '+rata.numero_rata+' · '+dd7(rata.data_scadenza)+' · '+valuta7(rata.importo)),text('p','Versato: '+valuta7(somma/100)+' · Residuo: '+valuta7(mancante/100)));
+           const label=document.createElement('label'),flag=document.createElement('input');flag.type='checkbox';flag.checked=mancante<=0;flag.disabled=flag.checked||!rateCoerenti||stagione?.archiviata!==false||mancante>residuo;
+           label.append(flag,text('span',mancante<=0?'Pagata':'Conferma pagamento'));if(mancante<=0)label.className='atleta7-ok';
+           flag.onchange=async()=>{
+             flag.checked=false;if(flag.disabled||role!=='segreteria'||section!=='atleti'||currentEdit?.id!==atleta.id)return;
+             if(!confirm('Confermi di aver ricevuto '+valuta7(mancante/100)+' per la rata '+rata.numero_rata+' di '+formatLabel('atleti',atleta)+'?'))return;
+             const uid=session?.user?.id;flag.disabled=true;
+             try{
+               await ensureFresh();if(role!=='segreteria'||session?.user?.id!==uid||section!=='atleti'||currentEdit?.id!==atleta.id)throw Error('Sessione cambiata.');
+               const esito=await rawReq('/rest/v1/rpc/settek_conferma_rata_7k',{method:'POST',body:{p_quota:q.id,p_rata:rata.id,p_residuo:mancante/100,p_richiesta:crypto.randomUUID()}});
+               if(cent7(esito)!==mancante)throw Error('Conferma rata non verificata.');
+               notify('Pagamento della rata registrato.','good');
+             }catch(e){notify(e.message,'error');}
+             if(panel.isConnected&&section==='atleti'&&currentEdit?.id===atleta.id)await carica();
+           };
+           riga.append(label);scheda.append(riga);
+         }
          if(!rate.length)scheda.append(text('p','Pagamento senza rate.','muted7'));
-         if(residuo>0&&stagione?.archiviata===false){
+         if(!rate.length&&residuo>0&&stagione?.archiviata===false){
            const f=text('div','','grid7'),imp=coachInput7(f,'Importo ricevuto (€)','number'),data=coachInput7(f,'Data pagamento','date'),metodo=coachInput7(f,'Metodo','select');
            imp.min='0.01';imp.max=String(residuo/100);imp.step='0.01';imp.value=(residuo/100).toFixed(2);data.value=oggiRoma7();data.max=oggiRoma7();
            coachOption7(metodo,'','Scegli metodo');for(const m of ['Bonifico','Contanti','POS','Altro'])coachOption7(metodo,m,m);
            const b=text('button','Registra pagamento');b.type='button';f.append(b);scheda.append(f);
-           if(rate.length)scheda.append(text('p','Il pagamento viene attribuito alle rate aperte in ordine di scadenza.','muted7'));
            b.onclick=async()=>{
              if(role!=='segreteria'||section!=='atleti'||currentEdit?.id!==atleta.id)return;
              if(!imp.checkValidity()||!data.checkValidity()||!metodo.value)return notify('Compila importo, data e metodo validi.','error');
@@ -2965,63 +2984,8 @@ async function mostraFinanzeAtleta7(area,atleta){
        }
      }
 
-     const genericPayments=d.versamenti.filter(v=>!v.rata_id);
-     if(genericPayments.length)corpo.append(text('p','Attenzione: ci sono versamenti senza rata associata. Verifica in Versamenti prima di spuntare le rate.','atleta7-warning'));
-     const scroll=document.createElement('div');scroll.className='atleta7-scroll';
-     const table=document.createElement('table');
-     const header=document.createElement('thead'),hdr=document.createElement('tr');
-     for(const nome of ['Rata','Scadenza','Importo','Versato','Pagata'])hdr.append(text('th',nome));
-     header.append(hdr);table.append(header);
-     const tbody=document.createElement('tbody');
-     for(let i=0;i<d.piano.length;i++){
-       const tmp=d.piano[i],rata=byNumber.get(tmp.numero_rata),importo=importi[i];
-       const pagato=d.versamenti.filter(v=>v.rata_id===rata?.id).reduce((s,v)=>s+cent7(v.importo),0);
-       const full=!!rata&&pagato>=importo;
-       const row=document.createElement('tr');
-       row.append(text('td',tmp.descrizione||'Rata '+tmp.numero_rata));
-       row.append(text('td',dd7(tmp.data_scadenza)));
-       row.append(text('td',valuta7(importo/100)));
-       row.append(text('td',valuta7(pagato/100)));
-       const cell=document.createElement('td');
-       if(rata&&d.quota&&cent7(d.quota.importo_totale)===atteso&&!pianoModificato){
-         const label=document.createElement('label');
-         const check=document.createElement('input');check.type='checkbox';check.checked=full;
-         check.disabled=full||genericPayments.length>0||pagato>importo;
-         label.append(check,text('span',full?'Pagata':'Conferma pagamento'));
-         if(full)label.className='atleta7-ok';
-         check.onchange=async()=>{
-           check.checked=false;
-           if(role!=='segreteria'||!session||full)return;
-           const residuo=importo-pagato;
-           if(residuo<=0)return;
-           if(!confirm('Confermi che la Segreteria ha ricevuto '+valuta7(residuo/100)+' per «'+(tmp.descrizione||'Rata '+tmp.numero_rata)+'» di '+formatLabel('atleti',atleta)+'? Verrà registrato un versamento reale con data odierna.'))return;
-           check.disabled=true;
-           try{
-             const recenti=await fetchMatching7('versamenti',{quota_id:'eq.'+d.quota.id});
-             const aggiornato=recenti.filter(v=>v.rata_id===rata.id).reduce((s,v)=>s+cent7(v.importo),0);
-             const mancante=importo-aggiornato;
-             if(mancante<=0)throw Error('Questa rata risulta già saldata.');
-             const inserito=await rest('versamenti',{method:'POST',body:{
-               quota_id:d.quota.id,rata_id:rata.id,importo:mancante/100,
-               data_pagamento:oggiRoma7(),note:'Pagamento confermato dalla Segreteria tramite scheda Atleta'
-             }});
-             if(!Array.isArray(inserito)||!inserito[0]?.id)throw Error('Supabase non ha confermato il versamento.');
-             notify('Pagamento registrato e rata aggiornata.','good');
-           }catch(e){notify('Pagamento non confermato: '+e.message,'error');}
-           await carica();
-         };
-         cell.append(label);
-       }else cell.append(text('span',rata?'Verificare piano':'Da attivare','muted7'));
-       row.append(cell);tbody.append(row);
-     }
-     table.append(tbody);scroll.append(table);corpo.append(scroll);
-     if(d.quota){
-       const totaleVersato=d.versamenti.reduce((s,v)=>s+cent7(v.importo),0);
-       corpo.append(text('p','Totale versato: '+valuta7(totaleVersato/100)+' · Saldo residuo: '+valuta7(Math.max(0,atteso-totaleVersato)/100)));
-       if(d.rate.length!==d.piano.length)corpo.append(text('p','Piano incompleto: verifica le rate prima di registrare pagamenti.','atleta7-warning'));
-     }
-     corpo.append(text('p','Le spunte registrano versamenti reali. Per rettificare un pagamento usa Versamenti; non è possibile cancellarlo semplicemente togliendo la spunta.','muted7'));
-   }catch(e){corpo.replaceChildren(text('p','Rate non disponibili: '+e.message,'atleta7-warning'));}
+     corpo.append(text('p','Per i pagamenti usa la situazione economica sopra. Le rettifiche sono disponibili nello storico versamenti.','muted7'));
+   }catch(e){corpo.append(text('p','Verifica dati o piano rate: '+e.message,'atleta7-warning'));}
  }
  await carica();
 }
