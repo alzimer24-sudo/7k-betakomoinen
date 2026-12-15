@@ -2879,7 +2879,40 @@ async function mostraFinanzeAtleta7(area,atleta){
              await carica();
            };
          }
-         if(versamenti.length){const storico=text('details','');storico.append(text('summary','Storico versamenti ('+versamenti.length+')'));for(const v of versamenti)storico.append(text('p',dd7(v.data_pagamento)+' · '+valuta7(v.importo)+' · '+(v.metodo||'Metodo non indicato')));scheda.append(storico);}
+         const storico=text('details','');storico.append(text('summary','Storico versamenti ('+versamenti.length+')'));
+         for(const v of versamenti){
+           const riga=text('div','','stat7');const rata=rate.find(r=>r.id===v.rata_id);
+           riga.append(text('p',dd7(v.data_pagamento)+' · '+valuta7(v.importo)+' · '+(v.metodo||'Metodo non indicato')+(rata?' · Rata '+rata.numero_rata:'')));
+           if(stagione?.archiviata===false){
+             const azioni=text('div','','actions7');
+             const edit=text('button','Modifica pagamento','cellBtn7'),annulla=text('button','Annulla pagamento','cellBtn7 danger');edit.type=annulla.type='button';
+             const editor=text('div','','grid7');editor.hidden=true;
+             const imp=coachInput7(editor,'Importo corretto (€)','number'),data=coachInput7(editor,'Data pagamento','date'),metodo=coachInput7(editor,'Metodo','text'),motivo=coachInput7(editor,'Motivo della correzione','text');
+             imp.min='0.01';imp.step='0.01';imp.max=String((cent7(v.importo)+residuo)/100);imp.value=Number(v.importo).toFixed(2);data.value=v.data_pagamento;data.max=oggiRoma7();metodo.value=v.metodo||'';metodo.maxLength=100;motivo.minLength=3;motivo.maxLength=500;
+             const salva=text('button','Conferma rettifica'),chiudi=text('button','Indietro');salva.type=chiudi.type='button';editor.append(salva,chiudi);
+             const rettifica=async(isAnnulla,why)=>{
+               if(role!=='segreteria'||section!=='atleti'||currentEdit?.id!==atleta.id)return;
+               if(!why||why.trim().length<3||why.length>500)return notify('Indica il motivo (3-500 caratteri).','error');
+               if(!isAnnulla&&(!imp.checkValidity()||!data.checkValidity()||!metodo.value.trim()))return notify('Controlla importo, data e metodo.','error');
+               if(!confirm(isAnnulla?'Annullare il versamento di '+valuta7(v.importo)+'? Il residuo aumenterà e la rettifica resterà nello storico.':'Confermi la rettifica da '+valuta7(v.importo)+' a '+valuta7(imp.value)+'?'))return;
+               const uid=session?.user?.id;edit.disabled=annulla.disabled=salva.disabled=true;
+               try{
+                 await ensureFresh();if(role!=='segreteria'||session?.user?.id!==uid||currentEdit?.id!==atleta.id)throw Error('Sessione cambiata.');
+                 const ok=await rawReq('/rest/v1/rpc/settek_rettifica_versamento_7k',{method:'POST',body:{p_id:v.id,p_quota:q.id,p_prima:v,p_annulla:isAnnulla,p_importo:isAnnulla?null:Number(imp.value),p_data:isAnnulla?null:data.value,p_metodo:isAnnulla?null:metodo.value.trim(),p_motivo:why.trim()}});
+                 if(ok!==true)throw Error('Rettifica non confermata.');
+                 notify(isAnnulla?'Pagamento annullato.':'Pagamento modificato.','good');await carica();
+               }catch(e){notify(e.message,'error');edit.disabled=annulla.disabled=salva.disabled=false;}
+             };
+             edit.onclick=()=>{editor.hidden=false;imp.focus();};chiudi.onclick=()=>{editor.hidden=true;};salva.onclick=()=>void rettifica(false,motivo.value);
+             annulla.onclick=()=>{const why=prompt('Motivo dell’annullamento del versamento:');if(why!==null)void rettifica(true,why);};
+             azioni.append(edit,annulla);riga.append(azioni,editor);
+           }
+           storico.append(riga);
+         }
+         if(!versamenti.length)storico.append(text('p','Nessun versamento registrato.'));
+         const audit=text('details','');audit.append(text('summary','Storico delle correzioni'));let auditLoaded=false;
+         audit.ontoggle=async()=>{if(!audit.open||auditLoaded)return;try{await ensureFresh();const entries=await rawReq('/rest/v1/rettifiche_versamenti_7k?'+readQuery({select:'operazione,prima,dopo,motivo,registrata_il',quota_id:'eq.'+q.id,order:'registrata_il.desc',limit:'500'}));if(!audit.isConnected)return;auditLoaded=true;if(!entries.length)audit.append(text('p','Nessuna correzione.'));for(const x of entries)audit.append(text('p',dd7(x.registrata_il)+' · '+(x.operazione==='DELETE'?'Annullato':'Modificato')+' · '+valuta7(x.prima?.importo)+(x.dopo?' → '+valuta7(x.dopo.importo):'')+' · '+x.motivo));}catch(e){notify('Storico correzioni: '+e.message,'error');}};
+         scheda.append(storico,audit);
          corpo.append(scheda);
        }
        if(!d.piano.length)return;
