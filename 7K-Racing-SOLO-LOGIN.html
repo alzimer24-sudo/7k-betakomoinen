@@ -2847,6 +2847,44 @@ async function mostraFinanzeAtleta7(area,atleta){
      const d=await datiFinanzeAtleta7(atleta);
      if(!panel.isConnected||section!=='atleti'||currentEdit?.id!==atleta.id)return;
      corpo.replaceChildren();
+     if(d.quote.length){
+       const dati=await Promise.all(d.quote.map(async q=>({q,rate:await fetchMatching7('rate_quote',{quota_id:'eq.'+q.id,order:'numero_rata.asc'}),versamenti:await fetchMatching7('versamenti',{quota_id:'eq.'+q.id,order:'data_pagamento.desc'})})));
+       if(!panel.isConnected||section!=='atleti'||currentEdit?.id!==atleta.id)return;
+       const totale=dati.reduce((n,x)=>n+cent7(x.q.importo_totale),0),versato=dati.reduce((n,x)=>n+x.versamenti.reduce((v,p)=>v+cent7(p.importo),0),0);
+       corpo.append(text('h4','Situazione economica'),text('p','Dovuto: '+valuta7(totale/100)+' · Versato: '+valuta7(versato/100)+' · Residuo: '+valuta7((totale-versato)/100)));
+       const stagione=(await fetchMatching7('stagioni',{id:'eq.'+atleta.stagione_id}))[0];
+       if(!panel.isConnected||section!=='atleti'||currentEdit?.id!==atleta.id)return;
+       for(const {q,rate,versamenti} of dati){
+         const scheda=text('section','','stat7'),pagato=versamenti.reduce((n,v)=>n+cent7(v.importo),0),residuo=cent7(q.importo_totale)-pagato;
+         scheda.append(text('h4',q.descrizione||'Quota'),text('p','Dovuto: '+valuta7(q.importo_totale)+' · Versato: '+valuta7(pagato/100)+' · Residuo: '+valuta7(residuo/100)));
+         for(const rata of rate){const somma=versamenti.filter(v=>v.rata_id===rata.id).reduce((n,v)=>n+cent7(v.importo),0);scheda.append(text('p','Rata '+rata.numero_rata+' · '+dd7(rata.data_scadenza)+' · '+valuta7(rata.importo)+' · '+(somma>=cent7(rata.importo)?'Pagata':'Residuo '+valuta7((cent7(rata.importo)-somma)/100))));}
+         if(!rate.length)scheda.append(text('p','Pagamento senza rate.','muted7'));
+         if(residuo>0&&stagione?.archiviata===false){
+           const f=text('div','','grid7'),imp=coachInput7(f,'Importo ricevuto (€)','number'),data=coachInput7(f,'Data pagamento','date'),metodo=coachInput7(f,'Metodo','select');
+           imp.min='0.01';imp.max=String(residuo/100);imp.step='0.01';imp.value=(residuo/100).toFixed(2);data.value=oggiRoma7();data.max=oggiRoma7();
+           coachOption7(metodo,'','Scegli metodo');for(const m of ['Bonifico','Contanti','POS','Altro'])coachOption7(metodo,m,m);
+           const b=text('button','Registra pagamento');b.type='button';f.append(b);scheda.append(f);
+           if(rate.length)scheda.append(text('p','Il pagamento viene attribuito alle rate aperte in ordine di scadenza.','muted7'));
+           b.onclick=async()=>{
+             if(role!=='segreteria'||section!=='atleti'||currentEdit?.id!==atleta.id)return;
+             if(!imp.checkValidity()||!data.checkValidity()||!metodo.value)return notify('Compila importo, data e metodo validi.','error');
+             const valore=Number(imp.value),uid=session?.user?.id;
+             if(!confirm('Confermi di aver ricevuto '+valuta7(valore)+' per '+formatLabel('atleti',atleta)+'? Verrà registrato un versamento reale.'))return;
+             b.disabled=true;
+             try{
+               await ensureFresh();if(role!=='segreteria'||session?.user?.id!==uid||currentEdit?.id!==atleta.id)throw Error('Sessione cambiata.');
+               await rawReq('/rest/v1/rpc/settek_registra_pagamento_quota_7k',{method:'POST',body:{p_quota:q.id,p_importo:valore,p_data:data.value,p_metodo:metodo.value,p_richiesta:crypto.randomUUID()}});
+               notify('Pagamento registrato.','good');
+             }catch(e){notify(e.message,'error');}
+             await carica();
+           };
+         }
+         if(versamenti.length){const storico=text('details','');storico.append(text('summary','Storico versamenti ('+versamenti.length+')'));for(const v of versamenti)storico.append(text('p',dd7(v.data_pagamento)+' · '+valuta7(v.importo)+' · '+(v.metodo||'Metodo non indicato')));scheda.append(storico);}
+         corpo.append(scheda);
+       }
+       if(!d.piano.length)return;
+       corpo.append(text('p','Per modificare il piano di gruppo usa le funzioni di riallineamento sottostanti.','muted7'));
+     }
      if(!d.gruppo){corpo.append(text('p','Nessun gruppo assegnato a questo atleta.','muted7'));return;}
      if(!d.piano.length){corpo.append(text('p','Non ci sono ancora rate salvate per il gruppo «'+d.gruppo.nome+'».','muted7'));return;}
      const usa=atleta.usa_trasporto===true;
