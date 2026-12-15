@@ -1,6 +1,29 @@
 name: Build 7K Android
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'preview = test debug; signed = test con firma definitiva; publish = rilascio pubblico'
+        type: choice
+        options:
+          - preview
+          - signed
+          - publish
+        default: preview
+      version_code:
+        description: 'Numero intero crescente (non riutilizzare per nuovi rilasci)'
+        required: true
+        type: string
+        default: '4'
+      version_name:
+        description: 'Versione mostrata agli utenti'
+        required: true
+        type: string
+        default: '1.3-beta'
+      notes:
+        description: 'Novità della versione'
+        type: string
+        default: 'Miglioramenti e correzioni di 7K Racing.'
   push:
     paths:
       - '.github/workflows/build-7k-android.yml'
@@ -11,6 +34,11 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      VERSION_CODE: ${{ inputs.version_code || '4' }}
+      VERSION_NAME: ${{ inputs.version_name || '1.3-beta' }}
+      RELEASE_NOTES: ${{ inputs.notes || 'Miglioramenti e correzioni di 7K Racing.' }}
+      BUILD_MODE: ${{ inputs.mode || 'preview' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,6 +57,17 @@ jobs:
           command -v sdkmanager
           test -f "$ANDROID_HOME/platforms/android-35/android.jar"
           test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+      - name: Validate release settings
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os,re
+          code=os.environ['VERSION_CODE']
+          assert re.fullmatch(r'[1-9][0-9]{0,9}',code) and 4<=int(code)<=2100000000, 'version_code non valido'
+          assert re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._-]{0,39}',os.environ['VERSION_NAME']), 'version_name non valido'
+          assert os.environ['BUILD_MODE'] in ('preview','signed','publish')
+          assert len(os.environ['RELEASE_NOTES'])<=2000, 'Note troppo lunghe'
+          PY
       - name: Generate project
         shell: bash
         run: |
@@ -48,8 +87,8 @@ jobs:
             defaultConfig {
               minSdk 23
               targetSdk 34
-              versionCode 3
-              versionName '1.2-beta'
+              versionCode Integer.parseInt(System.getenv('VERSION_CODE'))
+              versionName System.getenv('VERSION_NAME')
             }
             flavorDimensions 'area'
             productFlavors {
@@ -89,6 +128,13 @@ jobs:
           cat > app/src/main/java/it/komoinen/racing/MainActivity.java <<'EOF'
           package it.komoinen.racing;
           import android.app.Activity;
+          import android.app.AlertDialog;
+          import java.net.URL;
+          import javax.net.ssl.HttpsURLConnection;
+          import java.io.InputStream;
+          import java.io.ByteArrayOutputStream;
+          import java.nio.charset.StandardCharsets;
+          import java.security.MessageDigest;
           import android.app.NotificationManager;
           import android.Manifest;
           import android.content.pm.PackageManager;
@@ -105,6 +151,50 @@ jobs:
           import android.webkit.*;
           public class MainActivity extends Activity {
             private WebView web;
+            private static final String RELEASE_ROOT="https://github.com/alzimer24-sudo/7k-betakomoinen/releases/";
+            private boolean checkingUpdate;
+            private long lastUpdateCheck;
+            private long offeredVersion;
+            private String signerSha256() throws Exception {
+              android.content.pm.PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),PackageManager.GET_SIGNATURES);
+              if(p.signatures==null||p.signatures.length!=1)throw new IllegalStateException("Firma non disponibile");
+              byte[] digest=MessageDigest.getInstance("SHA-256").digest(p.signatures[0].toByteArray());
+              StringBuilder hex=new StringBuilder();for(byte b:digest)hex.append(String.format(java.util.Locale.ROOT,"%02x",b&255));return hex.toString();
+            }
+            private void checkUpdate(){
+              long now=android.os.SystemClock.elapsedRealtime();
+              if(checkingUpdate||(lastUpdateCheck!=0&&now-lastUpdateCheck<300000))return;
+              checkingUpdate=true;lastUpdateCheck=now;
+              new Thread(()->{
+                HttpsURLConnection c=null;
+                try{
+                  c=(HttpsURLConnection)new URL(RELEASE_ROOT+"latest/download/update.json").openConnection();
+                  c.setConnectTimeout(8000);c.setReadTimeout(8000);c.setUseCaches(false);
+                  c.setRequestProperty("Accept","application/json");
+                  if(c.getResponseCode()!=200)return;
+                  ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                  try(InputStream in=c.getInputStream()){byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1){if(bytes.size()+n>32768)return;bytes.write(buffer,0,n);}}
+                  JSONObject data=new JSONObject(new String(bytes.toByteArray(),StandardCharsets.UTF_8));
+                  long code=data.optLong("versionCode",0);
+                  if(code<=BuildConfig.VERSION_CODE||code>2100000000L)return;
+                  String tag=data.optString("tag"),name=data.optString("versionName"),notes=data.optString("notes");
+                  if(!tag.equals("android-v"+code)||!name.matches("[0-9A-Za-z][0-9A-Za-z._-]{0,39}")||!signerSha256().equalsIgnoreCase(data.optString("signerSha256")))return;
+                  String area=BuildConfig.AREA,asset=area.equals("coach")?"7K-Coach.apk":area.equals("club")?"7K-Club.apk":"7K-Segreteria.apk";
+                  String download=RELEASE_ROOT+"download/"+tag+"/"+asset;
+                  String details=notes.length()>2000?notes.substring(0,2000):notes;
+                  runOnUiThread(()->{
+                    if(isFinishing()||isDestroyed()||offeredVersion==code||!hasWindowFocus())return;
+                    offeredVersion=code;
+                    new AlertDialog.Builder(this).setTitle("Aggiornamento disponibile")
+                     .setMessage("Nuova versione "+name+"\n\n"+details+"\n\nScarica l’APK e conferma l’installazione su Android.")
+                     .setPositiveButton("Scarica aggiornamento",(dialog,which)->{
+                       try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(download)));}catch(Exception ignored){}
+                     }).setNegativeButton("Più tardi",null).show();
+                  });
+                }catch(Exception ignored){}finally{if(c!=null)c.disconnect();runOnUiThread(()->checkingUpdate=false);}
+              },"7K-update").start();
+            }
+            @Override protected void onResume(){super.onResume();checkUpdate();}
             private ValueCallback<Uri[]> chooser;
             private int epoch;
             private JavaScriptReplyProxy pendingReply;
@@ -253,19 +343,96 @@ jobs:
               print("Firebase non configurato: verificare i file Android delle tre app e il secret GOOGLE_SERVICES_JSON.", file=sys.stderr)
               sys.exit(1)
           PY
-      - name: Build and verify APKs
+      - name: Build APKs
         working-directory: android-build
+        shell: bash
         run: |
-          gradle --no-daemon :app:assembleDebug
-          mkdir -p ../apk-output
+          if [ "$BUILD_MODE" = preview ]; then
+            gradle --no-daemon :app:assembleDebug
+          else
+            gradle --no-daemon :app:assembleRelease
+          fi
+      - name: Sign and verify APKs
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apk-output
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          keystore="$RUNNER_TEMP/7k-release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          if [ "$BUILD_MODE" != preview ]; then
+            if [ -z "$ANDROID_KEYSTORE_B64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+              echo "::error::Configura i secret ANDROID_KEYSTORE_B64 e ANDROID_KEYSTORE_PASSWORD prima di firmare o pubblicare."
+              exit 1
+            fi
+            umask 077
+            printf '%s' "$ANDROID_KEYSTORE_B64" | base64 --decode > "$keystore"
+          fi
+          cert=""
           for area in segreteria coach club; do
             case "$area" in segreteria) name=Segreteria;; coach) name=Coach;; club) name=Club;; esac
-            cp "app/build/outputs/apk/$area/debug/app-$area-debug.apk" "../apk-output/7K-$name.apk"
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "../apk-output/7K-$name.apk"
+            out="apk-output/7K-$name.apk"
+            if [ "$BUILD_MODE" = preview ]; then
+              cp "android-build/app/build/outputs/apk/$area/debug/app-$area-debug.apk" "$out"
+            else
+              "$signer" sign --ks "$keystore" --ks-key-alias 7k-racing --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEYSTORE_PASSWORD --out "$out" "android-build/app/build/outputs/apk/$area/release/app-$area-release-unsigned.apk"
+            fi
+            actual=$("$signer" verify --print-certs "$out" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            [[ "$actual" =~ ^[0-9a-fA-F]{64}$ ]]
+            if [ -z "$cert" ]; then cert="$actual"; else test "$cert" = "$actual"; fi
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$out" | grep -F "package: name='it.komoinen.racing.$area' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           done
-          cd ../apk-output && sha256sum *.apk > SHA256SUMS.txt
+          if [ "$BUILD_MODE" != preview ]; then
+            export SIGNER_SHA256="$cert"
+            python3 - <<'PY'
+          import json,os,pathlib
+          code=int(os.environ['VERSION_CODE'])
+          data=dict(versionCode=code,versionName=os.environ['VERSION_NAME'],tag=f'android-v{code}',notes=os.environ['RELEASE_NOTES'],signerSha256=os.environ['SIGNER_SHA256'].lower())
+          pathlib.Path('apk-output/update.json').write_text(json.dumps(data,ensure_ascii=False),encoding='utf-8')
+          PY
+          fi
+          cd apk-output && sha256sum *.apk > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: 7K-Android-1.2-beta-APK
+          name: 7K-Android-${{ env.VERSION_NAME }}-${{ env.BUILD_MODE }}
           path: apk-output/
           if-no-files-found: error
+  publish:
+    needs: apk
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: 7k-android-public-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: 7K-Android-${{ inputs.version_name }}-publish
+          path: apk-output
+      - name: Publish signed update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd apk-output
+          sha256sum -c SHA256SUMS.txt
+          tag=$(jq -er .tag update.json)
+          code=$(jq -er .versionCode update.json)
+          name=$(jq -er .versionName update.json)
+          gh release list --limit 100 --json tagName,isDraft > "$RUNNER_TEMP/7k-releases.json"
+          previous=$(jq -r '[.[]|select(.isDraft==false and (.tagName|test("^android-v[0-9]+$")))|.tagName|sub("^android-v";"")|tonumber]|max // 0' "$RUNNER_TEMP/7k-releases.json")
+          if [ "$previous" -ge "$code" ]; then echo "::error::Numero versione non crescente"; exit 1; fi
+          if [ "$previous" -gt 0 ]; then
+            mkdir -p "$RUNNER_TEMP/7k-previous"
+            gh release download "android-v$previous" --pattern update.json --dir "$RUNNER_TEMP/7k-previous"
+            test "$(jq -er .signerSha256 "$RUNNER_TEMP/7k-previous/update.json")" = "$(jq -er .signerSha256 update.json)" || { echo "::error::Firma differente dal rilascio precedente"; exit 1; }
+          fi
+          jq -r .notes update.json > "$RUNNER_TEMP/7k-release-notes.txt"
+          gh release create "$tag" 7K-Segreteria.apk 7K-Coach.apk 7K-Club.apk SHA256SUMS.txt update.json --target "$GITHUB_SHA" --title "7K Racing $name" --notes-file "$RUNNER_TEMP/7k-release-notes.txt" --latest
