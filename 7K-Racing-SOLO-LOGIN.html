@@ -575,7 +575,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 <main class="appShell7">
  <div id="alert7" role="status" aria-live="polite" class="notice7 hide7"></div>
  <div class="panel7 safety7"><strong>Versione di sviluppo:</strong> questa pagina è separata dal sito principale. Ogni inserimento, modifica o eliminazione effettuata qui agisce però sul <strong>database reale</strong> di Supabase. Usare soltanto dati di test finché i moduli non sono stati collaudati. Non usare chiavi <code>service_role</code> o segrete.</div>
- <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><div><label for="password7">Password</label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="password" id="password7" required autocomplete="current-password" style="flex:1;min-width:0"><button type="button" id="passwordToggle7" aria-controls="password7" aria-label="Mostra password" style="flex:none;min-height:47px;white-space:nowrap">👁 Mostra</button></div></div><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con la tua email e la password personale.</p><p><a href="reset-password.html">Primo accesso / Password dimenticata?</a></p><p class="muted7">Per il primo accesso apri il link ricevuto nell’invito della Segreteria.</p></section>
+ <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><div><label for="password7">Password</label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="password" id="password7" required autocomplete="current-password" style="flex:1;min-width:0"><button type="button" id="passwordToggle7" aria-controls="password7" aria-label="Mostra password" style="flex:none;min-height:47px;white-space:nowrap">👁 Mostra</button></div></div><label style="display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600"><input type="checkbox" id="rememberSession7" style="width:20px;min-height:20px;height:20px;flex:none;margin:0"> Rimani collegato su questo dispositivo</label><small class="muted7">Attivalo solo su un dispositivo personale.</small><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con la tua email e la password personale.</p><p><a href="reset-password.html">Primo accesso / Password dimenticata?</a></p><p class="muted7">Per il primo accesso apri il link ricevuto nell’invito della Segreteria.</p></section>
  <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Area di lavoro <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="notificheCampana7" aria-label="Notifiche">🔔 Notifiche</button><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
  <div class="layout7"><nav class="sidebar7" aria-label="Menu del gestionale" style="display:block!important;width:100%;"><strong style="padding:8px;display:block">Menu</strong><div id="nav7" class="navInner7" style="display:grid!important;"></div></nav><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Dashboard · Dati reali</h2><p class="muted7">Gli elenchi mostrano solo i dati che Supabase consente di leggere al tuo account. I contatori sono limitati ai record caricati.</p><div class="stack7" id="stats7"></div><p class="muted7" style="margin-top:18px">Seleziona una sezione dal menu. Le operazioni sono protette dalle regole RLS sul server; la schermata, da sola, non sostituisce tali regole.</p></section>
@@ -653,7 +653,21 @@ function normalizeConfig(url,key){let u;try{u=new URL(url.trim())}catch{throw Er
  if(u.protocol!=='https:'||!u.hostname.endsWith('.supabase.co')||u.hostname==='.supabase.co'||u.pathname!=='/'||u.search||u.hash)throw Error('Usa il Project URL HTTPS Supabase senza percorsi.');
  const k=key.trim();if(!k.startsWith('sb_publishable_')&&!k.startsWith('eyJ'))throw Error('Inserisci soltanto una publishable key o una anon key pubblica, mai chiavi secret/service_role.');
  return {url:u.origin,key:k};}
-function storeSession(s){session=s;if(s)sessionStorage.setItem(SESSION_KEY,JSON.stringify(s));else sessionStorage.removeItem(SESSION_KEY)}
+// Persistenza facoltativa: conserva soltanto la sessione Supabase, mai la password.
+let rememberSession7=false,refreshPromise7=null,sessionEpoch7=0;
+function sessionRead7(storage){try{return storage.getItem(SESSION_KEY)}catch{return null}}
+function sessionClear7(storage){try{storage.removeItem(SESSION_KEY)}catch{}}
+function storeSession(s){
+ session=s;
+ if(!s){++sessionEpoch7;refreshPromise7=null;rememberSession7=false;sessionClear7(sessionStorage);sessionClear7(localStorage);return;}
+ const stored=JSON.stringify({access_token:s.access_token,refresh_token:s.refresh_token,expires_at:s.expires_at,user:s.user});
+ if(rememberSession7){
+  try{localStorage.setItem(SESSION_KEY,stored);sessionClear7(sessionStorage);return;}
+  catch{rememberSession7=false;$('rememberSession7').checked=false;notify('Il dispositivo non consente di mantenere l’accesso.','error');}
+ }
+ sessionClear7(localStorage);
+ try{sessionStorage.setItem(SESSION_KEY,stored)}catch{}
+}
 async function rawReq(path,{method='GET',body=null,auth=true,prefer=null}={}){
  if(!cfg)throw Error('Configura Supabase prima di procedere.');
  const headers={'apikey':cfg.key,'Content-Type':'application/json'};
@@ -662,14 +676,31 @@ async function rawReq(path,{method='GET',body=null,auth=true,prefer=null}={}){
  let result;
  try{result=await fetch(cfg.url+path,{method,headers,cache:'no-store',body:body===null?undefined:JSON.stringify(body)});}catch{throw Error('Connessione non riuscita: controlla internet, Supabase e GitHub Pages.')}
  let data=null;const raw=await result.text();if(raw){try{data=JSON.parse(raw)}catch{data=raw}}
- if(!result.ok){const error=data?.message||data?.msg||data?.error_description||data?.error||(typeof data==='string'?data:'HTTP '+result.status);throw Error(String(error).slice(0,450))}
+ if(!result.ok){const error=data?.message||data?.msg||data?.error_description||data?.error||(typeof data==='string'?data:'HTTP '+result.status);const failure=Error(String(error).slice(0,450));failure.status=result.status;throw failure;}
  return data;
 }
 async function ensureFresh(){
  if(!session?.access_token)throw Error('Devi effettuare l’accesso.');
  if(Date.now()<(session.expires_at||0)-45000)return;
- const s=await rawReq('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token},auth:false});
- storeSession({...s,expires_at:Date.now()+1000*(s.expires_in||3600)});
+ if(refreshPromise7)return refreshPromise7;
+ const epoch=sessionEpoch7,uid=session.user.id;
+ const refresh=async()=>{
+  if(epoch!==sessionEpoch7||session?.user?.id!==uid)throw Error('Sessione cambiata.');
+  if(rememberSession7){
+   const saved=sessionRead7(localStorage);
+   if(!saved)throw Error('Sessione non più disponibile.');
+   const newer=JSON.parse(saved);
+   if(newer.user?.id!==uid)throw Error('Account cambiato.');
+   if(newer.refresh_token!==session.refresh_token){session=newer;if(Date.now()<(session.expires_at||0)-45000)return;}
+  }
+  const fresh=await rawReq('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token},auth:false});
+  if(epoch!==sessionEpoch7||session?.user?.id!==uid)throw Error('Sessione cambiata.');
+  if(!fresh?.access_token||!fresh?.refresh_token||fresh.user?.id!==uid)throw Error('Rinnovo sessione non valido.');
+  storeSession({...fresh,expires_at:Date.now()+1000*(fresh.expires_in||3600)});
+ };
+ const task=rememberSession7&&navigator.locks?.request?navigator.locks.request(SESSION_KEY+'_refresh',refresh):refresh();
+ refreshPromise7=task;
+ try{await task;}finally{if(refreshPromise7===task)refreshPromise7=null;}
 }
 async function rest(table,{method='GET',filter='',body=null}={}){
  if(role==='direttivo'&&method.toUpperCase()!=='GET')throw Error('Direttivo: sola lettura.');
@@ -3805,7 +3836,7 @@ async function logIn(e){
  try{
   cfg=normalizeConfig(PUBLIC_SUPABASE_URL,PUBLIC_SUPABASE_KEY);
   const answer=await rawReq('/auth/v1/token?grant_type=password',{method:'POST',body:{email:$('email7').value.trim(),password:$('password7').value},auth:false});
-  storeSession({...answer,expires_at:Date.now()+1000*(answer.expires_in||3600)});$('password7').value='';
+  ++sessionEpoch7;rememberSession7=$('rememberSession7').checked;storeSession({...answer,expires_at:Date.now()+1000*(answer.expires_in||3600)});$('password7').value='';
   await loadProfile();notify('Accesso eseguito. Ruolo verificato su Supabase.','good');await openSection('dashboard');
  }catch(err){storeSession(null);show('app7',false);show('loginBox7',true);notify('Accesso non riuscito: '+err.message,'error')}
  finally{btn.disabled=false}
@@ -3943,7 +3974,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){void noti
 async function logOut(){
  notificheStop7();await pushDisconnect7();
  try{if(session?.access_token)await rawReq('/auth/v1/logout',{method:'POST'})}catch{}
- storeSession(null);role=null;authorizedRoles7=[];rows7=[];lookups.clear();displayLookups.clear();show('app7',false);show('loginBox7');$('password7').value='';notify('Disconnessione effettuata.','good');
+ storeSession(null);$('rememberSession7').checked=false;role=null;authorizedRoles7=[];rows7=[];lookups.clear();displayLookups.clear();show('app7',false);show('loginBox7');$('password7').value='';notify('Disconnessione effettuata.','good');
 }
 if(APP_VARIANT_7K){$('loginBox7').querySelector('h2').textContent='Accedi a '+APP_VARIANT_7K.name;$('loginBox7').querySelector('.muted7').textContent=APP_VARIANT_7K.desc;$('app7').querySelector('h1').textContent=APP_VARIANT_7K.name+' · 1.1 beta';}
 $('loginForm7').onsubmit=logIn;
@@ -3956,9 +3987,20 @@ $('cancelForm7').onclick=()=>{$('createDetails7').open=false;void buildForm(sect
 $('search7').oninput=()=>{if(section==='allenatori_schede7')allenatori7Render();else if(section==='autisti_schede7')autisti7Render();else renderDataTable();};
 (async()=>{
  cfg=normalizeConfig(PUBLIC_SUPABASE_URL,PUBLIC_SUPABASE_KEY);
- const existing=sessionStorage.getItem(SESSION_KEY);
- if(existing&&cfg){try{const s=JSON.parse(existing);if(s?.access_token){storeSession(s);await loadProfile();await openSection('dashboard')}}
-  catch{storeSession(null);show('app7',false);show('loginBox7');notify('Sessione scaduta: effettua nuovamente l’accesso.','error')}
+ const savedLocal=sessionRead7(localStorage),existing=savedLocal||sessionRead7(sessionStorage);
+ if(existing&&cfg){
+  const btn=$('loginBtn7');btn.disabled=true;
+  try{
+   const saved=JSON.parse(existing);
+   if(!saved?.access_token||!saved?.refresh_token||!saved?.user?.id)throw Error('Sessione non valida.');
+   rememberSession7=!!savedLocal;$('rememberSession7').checked=rememberSession7;session=saved;
+   await loadProfile();await openSection('dashboard');
+  }catch(e){
+   if(rememberSession7&&(!e.status||e.status>=500||e.status===429)&&!/non valid|non disponibile|Account cambiato|senza ruoli|non autorizzata/i.test(e.message)){
+    // Conserva una sessione valida quando la rete o il servizio sono temporaneamente indisponibili.
+    session=null;notificheStop7();show('app7',false);show('loginBox7');notify('Ripristino accesso non riuscito. Controlla la connessione e riapri l’app, oppure accedi nuovamente.','error');
+   }else{storeSession(null);notificheStop7();show('app7',false);show('loginBox7');notify('Sessione scaduta o non autorizzata: accedi nuovamente.','error');}
+  }finally{btn.disabled=false;}
  }
 })();
 
