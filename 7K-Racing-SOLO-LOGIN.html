@@ -2346,7 +2346,27 @@ function renderDataTable(){
         const uscite=text('div','','stats7');
         for(const [label,val] of [['Previste',g.uscite_previste],['Effettuate',saldoGruppo?.uscite_effettuate],['Residue',saldoGruppo?.uscite_residue]]){const cell=text('div','','stat7');cell.append(text('span',label),text('strong',val??'—'));uscite.append(cell);}
         card.append(uscite);
-        if(g.uscite_previste==null)card.append(text('p','Imposta la dotazione stagionale con Modifica.','muted7'));
+        const gestioneUscite=text('div','','actions7');
+        const etichetta=text('label','Uscite stagionali per atleta');
+        const numero=document.createElement('input');numero.type='number';numero.min='0';numero.max='100000';numero.step='1';numero.required=true;numero.value=g.uscite_previste??'';numero.placeholder='Da impostare';numero.style.maxWidth='130px';
+        numero.setAttribute('aria-label','Uscite stagionali per atleta – '+g.nome);etichetta.append(numero);
+        const salvaUscite=text('button','Salva uscite');salvaUscite.type='button';
+        salvaUscite.onclick=async()=>{
+          if(role!=='segreteria'||section!=='gruppi')return;
+          if(!numero.checkValidity()||numero.value.trim()==='')return notify('Inserisci un numero intero di uscite da 0 a 100000.','error');
+          const valore=Number(numero.value),uid=session?.user?.id;salvaUscite.disabled=true;numero.disabled=true;
+          try{
+            const stag=await rest('stagioni',{filter:readQuery({select:'id,archiviata',id:'eq.'+g.stagione_id})});
+            if(stag?.[0]?.archiviata!==false)throw Error('Stagione archiviata o non disponibile.');
+            if(role!=='segreteria'||section!=='gruppi'||session?.user?.id!==uid)throw Error('Sessione o schermata cambiata.');
+            const saved=await rest('gruppi',{method:'PATCH',filter:readQuery({id:'eq.'+g.id,stagione_id:'eq.'+g.stagione_id,select:'id,uscite_previste'}),body:{uscite_previste:valore}});
+            if(saved?.length!==1||saved[0].uscite_previste!==valore)throw Error('Salvataggio non confermato.');
+            g.uscite_previste=valore;
+            if(role==='segreteria'&&section==='gruppi'&&session?.user?.id===uid){notify('Uscite salvate per '+g.nome+'.','good');await loadModule('gruppi');}
+          }catch(e){notify(e.message,'error');}finally{salvaUscite.disabled=false;numero.disabled=false;}
+        };
+        gestioneUscite.append(etichetta,salvaUscite);card.append(gestioneUscite);
+        card.append(text('p','La dotazione vale per gli atleti senza un totale individuale specifico.','muted7'));
         if(!saldoGruppo)card.append(text('p','Conteggio appelli non disponibile.','muted7'));
         if(scadenzeGruppi7){
           const piano=scadenzeGruppi7.filter(r=>r.gruppo_id===g.id).sort((a,b)=>a.numero_rata-b.numero_rata);
