@@ -875,7 +875,7 @@ function renderNav(){
     menuCategoria7=group.id;sub(group);nav.querySelector('.menuBack7')?.focus();
    },group.items.some(e=>e.key===section)));
   }
-  nav.append(tile('⚙️','Impostazioni',()=>void notificheImpostazioni7()));
+  if(!soloContatoriSegreteria7())nav.append(tile('⚙️','Impostazioni',()=>void notificheImpostazioni7()));
  }
  function sub(group){
   nav.replaceChildren();nav.classList.add('menuSub7');
@@ -1523,7 +1523,7 @@ $('rolePicker7').onchange=async()=>{
   authorizedRoles7=actual.filter(r=>Object.hasOwn(ROLES,r));role=next;
   sessionStorage.setItem(SESSION_KEY+'_role_'+session.user.id,next);
   ++loadSerial;section='dashboard';currentEdit=null;rows7=[];lookups.clear();displayLookups.clear();displayLookupsReady.clear();formInputs.clear();
-  $('table7').replaceChildren();$('stats7').replaceChildren();mostraRuolo7();await openSection('dashboard');
+  $('table7').replaceChildren();$('stats7').replaceChildren();mostraRuolo7();notificheStart7();await openSection('dashboard');
  }catch(e){picker.value=role;notify(e.message,'error');}finally{picker.disabled=false;}
 };
 async function openSection(key){
@@ -1570,8 +1570,31 @@ async function dotazioni7Carica(){
  if(atleti.length>=1000||saldi.length>=1000)$('limitNotice7').textContent='Limite di 1000 record raggiunto.';
  }catch(e){if(id===loadSerial){$('count7').textContent='Errore';notify(e.message,'error')}}
 }
+let contatoriBusy7=false;
+async function aggiornaContatoriSegreteria7(){
+ const card=$('contatoriSegreteria7');
+ if(!card||role!=='segreteria'||section!=='dashboard'||document.hidden||contatoriBusy7)return;
+ const uid=session?.user?.id;contatoriBusy7=true;
+ try{
+  await ensureFresh();
+  const d=await rawReq('/rest/v1/rpc/settek_contatori_segreteria_7k',{method:'POST',body:{}});
+  if(!d||session?.user?.id!==uid||role!=='segreteria'||section!=='dashboard'||!card.isConnected)return;
+  for(const [key] of CONTATORI_SEGRETERIA7){const el=card.querySelector('[data-contatore="'+key+'"]');if(el)el.textContent=String(d[key]??'—');}
+  card.querySelector('.contatoriStato7').textContent='Aggiornati alle '+new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour:'2-digit',minute:'2-digit'}).format(new Date());
+ }catch(e){if(card.isConnected)card.querySelector('.contatoriStato7').textContent='Aggiornamento non disponibile. Riprova con Aggiorna.';}
+ finally{contatoriBusy7=false;}
+}
+const CONTATORI_SEGRETERIA7=[['allenamenti_confermati','Adesioni allenamenti'],['allenamenti_disdette','Disdette allenamenti'],['trasferte_confermate','Adesioni trasferte'],['trasferte_disdette','Disdette trasferte'],['richieste_pulmino','Richieste pulmino'],['prenotazioni_attesa','Prenotazioni in attesa']];
+function creaContatoriSegreteria7(root){
+ const card=text('section','','scheda-riepilogo7');card.id='contatoriSegreteria7';
+ card.append(text('h3','Situazione adesioni e trasporti'),text('p','Eventi da oggi · stagioni attive','muted7'));
+ const grid=text('div','','stats7');
+ for(const [key,label] of CONTATORI_SEGRETERIA7){const item=text('div','','stat7'),val=text('strong','—');val.dataset.contatore=key;item.append(text('span',label),val);grid.append(item);}
+ card.append(grid,text('small','Caricamento…','contatoriStato7 muted7'));root.append(card);void aggiornaContatoriSegreteria7();
+}
 async function loadDashboard(){
  const root=$('stats7');root.replaceChildren();
+ if(role==='segreteria')creaContatoriSegreteria7(root);
  if(role==='direttivo'){const c=text('section','','scheda-riepilogo7');c.append(text('h3','Direttivo – Sola lettura'),text('p','Consulta anagrafiche, allenamenti, presenze, trasferte, quote e pagamenti. Non puoi modificare i dati o invitare utenti.'));root.append(c);}
  if(role==='allenatore'){
   const card=text('section','','scheda-riepilogo7');
@@ -3851,6 +3874,7 @@ notificheDialog7.style.cssText='width:min(94vw,620px);max-height:86dvh;overflow:
 document.body.append(notificheDialog7);
 function notificaBtn7(label,fn){const b=text('button',label);b.type='button';b.onclick=fn;return b;}
 function notificaAccount7(){return session?.user?.id||null}
+function soloContatoriSegreteria7(){return role==='segreteria'||APP_ID_7K==='segreteria'}
 async function notificheReq7(t,params={},opts={}){
  const uid=notificaAccount7();if(!uid)throw Error('Accedi di nuovo.');
  await ensureFresh();if(uid!==notificaAccount7())throw Error('Sessione cambiata.');
@@ -3859,7 +3883,7 @@ async function notificheReq7(t,params={},opts={}){
  return r;
 }
 async function notificheBadge7(){
- if(notificheBusy7||!notificaAccount7()||document.hidden)return;
+ if(soloContatoriSegreteria7()||notificheBusy7||!notificaAccount7()||document.hidden)return;
  notificheBusy7=true;const uid=notificaAccount7();
  try{const r=await notificheReq7('notifiche_7k',{select:'id',letta_il:'is.null',limit:'101'});if(uid===notificaAccount7())$('notificheCampana7').textContent='🔔 Notifiche'+(r.length?' ('+(r.length>100?'100+':r.length)+')':'');}
  catch(e){if(uid===notificaAccount7())$('notificheCampana7').textContent='🔔 Notifiche · !';}
@@ -3868,7 +3892,7 @@ async function notificheBadge7(){
 let pushToken7='',pushAccount7='',pushBusy7=false,pushGeneration7=0;
 function pushNative7(){return window.Push7K&&typeof window.Push7K.postMessage==='function';}
 function pushRequest7(interactive=false){
- if(!notificaAccount7()||!pushNative7()||pushBusy7)return;
+ if(soloContatoriSegreteria7()||!notificaAccount7()||!pushNative7()||pushBusy7)return;
  const generation=++pushGeneration7,uid=notificaAccount7();
  pushBusy7=true;
  window.Push7K.onmessage=async e=>{
@@ -3895,7 +3919,11 @@ async function pushDisconnect7(){
 }
 
 function notificheStop7(){clearInterval(notificheTimer7);notificheTimer7=null;++notificheViewSerial7;notificheDialog7.close();notificheDialog7.replaceChildren();$('notificheCampana7').textContent='🔔 Notifiche';}
-function notificheStart7(){clearInterval(notificheTimer7);void notificheBadge7();pushRequest7();notificheTimer7=setInterval(()=>{void notificheBadge7();if(!document.hidden&&!pushToken7)pushRequest7();},45000);}
+function notificheStart7(){
+ clearInterval(notificheTimer7);$('notificheCampana7').classList.toggle('hide7',soloContatoriSegreteria7());
+ if(soloContatoriSegreteria7()){if(notificheDialog7.open)notificheDialog7.close();notificheTimer7=setInterval(()=>void aggiornaContatoriSegreteria7(),30000);return;}
+ void notificheBadge7();pushRequest7();notificheTimer7=setInterval(()=>{void notificheBadge7();if(!document.hidden&&!pushToken7)pushRequest7();},45000);
+}
 function notificaPanel7(titolo){
  notificheDialog7.replaceChildren();const bar=text('div','','actions7');bar.style.justifyContent='space-between';bar.append(text('h2',titolo),notificaBtn7('Chiudi',()=>notificheDialog7.close()));notificheDialog7.append(bar);
  if(!notificheDialog7.open)notificheDialog7.showModal();
@@ -3969,7 +3997,7 @@ async function notificheImpostazioni7(){
  }catch(e){if(serial===notificheViewSerial7)form.textContent='Preferenze non disponibili: '+e.message;}
 }
 $('notificheCampana7').onclick=()=>void notificheApri7();
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){void notificheBadge7();pushRequest7();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(soloContatoriSegreteria7())void aggiornaContatoriSegreteria7();else{void notificheBadge7();pushRequest7();}}});
 
 async function logOut(){
  notificheStop7();await pushDisconnect7();
