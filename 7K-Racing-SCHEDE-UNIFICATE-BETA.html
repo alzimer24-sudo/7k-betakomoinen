@@ -553,6 +553,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 .scheda-unica7{border:1px solid #d5d5d5!important;border-top:4px solid #ae1724!important;border-radius:12px;padding:16px;background:#fff;color:#202124;grid-column:1/-1;margin:8px 0}.scheda-unica7 h3{margin:0 0 12px;color:#a81825}.scheda-contact-grid7,.scheda-coach-grid7{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.scheda-consenso7{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:8px!important;padding:6px 0}.scheda-consenso7 input[type=checkbox]{width:18px!important;min-width:18px!important;height:18px!important;margin:2px!important;flex:none}.scheda-accesso7{border-top:1px solid #ddd;padding:12px 0}.scheda-unica7 button{margin:8px 0}.scheda-unica7 p{overflow-wrap:anywhere}
 
 .roster-coach7{padding:0!important;overflow:hidden}.roster-summary7{display:flex!important;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;padding:15px 18px;list-style:none;border-left:4px solid #ae1724}.roster-summary7::-webkit-details-marker{display:none}.roster-summary7:after{content:'+';font-size:22px;font-weight:700;color:#ae1724}.roster-coach7[open]>.roster-summary7:after{content:'−'}.roster-left7{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}.roster-left7 strong{font-size:17px}.roster-left7 small{overflow-wrap:anywhere}.roster-panel7{padding:15px 18px;border-top:1px solid #ddd}.roster-table7{overflow-x:auto;margin:12px 0}.roster-table7 table{width:100%;border-collapse:collapse;min-width:560px}.roster-table7 th,.roster-table7 td{text-align:left;padding:9px;border-bottom:1px solid #ddd}.roster-table7 th{background:#f4f4f4}.roster-panel7 label{display:flex;align-items:center;gap:8px}.roster-panel7 select{max-width:100%;padding:7px}.roster-panel7 .actions7{flex-wrap:wrap}
+
+.atleti-list-tools7{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 10px 8px}.atleti-list-tools7 label{display:flex;align-items:center;gap:8px;font-weight:600}.atleti-list-tools7 select{padding:8px;max-width:100%;border:1px solid #ccc;border-radius:6px;background:#fff}.atleti-scroll-tools7{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#f3f3f4;border-top:1px solid #ddd;border-bottom:1px solid #ddd}.atleti-scroll-tools7 input[type=range]{flex:1;min-width:55px;max-width:100%;width:100%;accent-color:#ae1724;cursor:ew-resize}.atleti-scroll-tools7 button{flex:none;padding:7px 10px}.atleti-table-view7{overflow:auto;max-height:58vh;min-height:110px;max-width:100%;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.atleti-ordered-table7{border-collapse:separate!important;border-spacing:0;min-width:1100px}.atleti-ordered-table7 thead th{position:sticky!important;top:0;z-index:2;background:#16191e!important}.atleti-ordered-table7 td:first-child,.atleti-ordered-table7 th:first-child{min-width:135px}.atleti-table-view7:focus-visible{outline:2px solid #ae1724;outline-offset:-2px}@media(max-width:600px){.atleti-scroll-tools7{gap:4px;padding:6px 4px}.atleti-scroll-tools7 button{font-size:11px;padding:6px}.atleti-table-view7{max-height:55vh}}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
 #app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
@@ -2307,13 +2309,56 @@ async function warmDisplayLookups(t){
  if(section===t)renderDataTable();
 }
 let riepilogoUsciteGruppi7=new Map();
+
+let atletiOrdine7='cognome',atletiScrollX7=0,atletiScrollY7=0;
+const atletiCollator7=new Intl.Collator('it',{sensitivity:'base',numeric:true});
+function atletiConfronto7(a,b,ordine){
+ const cmp=(x,y)=>atletiCollator7.compare(String(x??''),String(y??''));
+ const alfabetico=()=>cmp(a.cognome,b.cognome)||cmp(a.nome,b.nome)||cmp(a.id,b.id);
+ const label=(field,r)=>r[field]?prettyValue('atleti',field,r[field]):null;
+ const missingLast=(x,y)=>x==null||x===''?(y==null||y===''?0:1):y==null||y===''?-1:cmp(x,y);
+ if(ordine==='nome')return cmp(a.nome,b.nome)||alfabetico();
+ if(ordine==='gruppo')return missingLast(label('gruppo_id',a),label('gruppo_id',b))||alfabetico();
+ if(ordine==='anno')return missingLast(a.anno_nascita,b.anno_nascita)||alfabetico();
+ if(ordine==='stagione')return missingLast(label('stagione_id',a),label('stagione_id',b))||alfabetico();
+ return alfabetico();
+}
+function atletiOrdineBar7(box){
+ const bar=text('div','','atleti-list-tools7');
+ const lab=text('label','Ordina per '),sel=document.createElement('select');sel.setAttribute('aria-label','Ordina elenco atleti');
+ for(const [v,l] of [['cognome','Cognome (A–Z)'],['nome','Nome (A–Z)'],['gruppo','Gruppo, poi cognome'],['anno','Anno di nascita'],['stagione','Stagione, poi cognome']]){
+  const o=document.createElement('option');o.value=v;o.textContent=l;sel.append(o);
+ }
+ sel.value=atletiOrdine7;sel.onchange=()=>{atletiOrdine7=sel.value;atletiScrollX7=atletiScrollY7=0;renderDataTable();};lab.append(sel);
+ bar.append(lab,text('span','Intestazione fissa · scorri a destra e sinistra','muted7'));box.append(bar);
+}
+function atletiViewport7(box,tbl){
+ const controls=text('div','','atleti-scroll-tools7');
+ const left=text('button','◀ Sinistra','cellBtn7'),right=text('button','Destra ▶','cellBtn7');left.type=right.type='button';
+ const slider=document.createElement('input');slider.type='range';slider.min='0';slider.max='0';slider.step='1';slider.value='0';slider.setAttribute('aria-label','Scorri orizzontalmente la tabella atleti');
+ controls.append(left,slider,right);box.append(controls);
+ const view=text('div','','atleti-table-view7');view.tabIndex=0;view.setAttribute('role','region');view.setAttribute('aria-label','Elenco atleti con scorrimento verticale e orizzontale');tbl.classList.add('atleti-ordered-table7');view.append(tbl);box.append(view);
+ function sync(){const max=Math.max(0,view.scrollWidth-view.clientWidth);slider.max=String(max);slider.value=String(view.scrollLeft);slider.disabled=max===0;left.disabled=view.scrollLeft<1;right.disabled=view.scrollLeft>=max-1;atletiScrollX7=view.scrollLeft;atletiScrollY7=view.scrollTop;}
+ slider.oninput=()=>{view.scrollLeft=Number(slider.value);sync();};
+ left.onclick=()=>{view.scrollLeft-=Math.max(160,Math.floor(view.clientWidth*.65));sync();};
+ right.onclick=()=>{view.scrollLeft+=Math.max(160,Math.floor(view.clientWidth*.65));sync();};
+ view.addEventListener('scroll',sync,{passive:true});
+ const restoreX=atletiScrollX7,restoreY=atletiScrollY7;
+ requestAnimationFrame(()=>{if(!view.isConnected)return;view.scrollLeft=restoreX;view.scrollTop=restoreY;sync();});
+ if(typeof ResizeObserver!=='undefined'){
+  const ob=new ResizeObserver(()=>{if(!view.isConnected){ob.disconnect();return;}sync();});ob.observe(view);
+  const old=box._atletiObserver7;if(old)old.disconnect();box._atletiObserver7=ob;
+ }
+}
+
 function renderDataTable(){
  if(section==='stato_rate'){statoRate7Mostra();return;}
  const t=section,m=SCHEMA[t];if(!m)return;
- const needle=$('search7').value.trim().toLocaleLowerCase('it');const filtered=needle?rows7.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase('it').includes(needle))):rows7;
+ const needle=$('search7').value.trim().toLocaleLowerCase('it');let filtered=needle?rows7.filter(r=>Object.values(r).some(v=>String(v??'').toLocaleLowerCase('it').includes(needle))):rows7;
+ if(t==='atleti'&&role==='segreteria')filtered=[...filtered].sort((a,b)=>atletiConfronto7(a,b,atletiOrdine7));
  $('count7').textContent=`${filtered.length} record mostrati${rows7.length>=TIME_LIMIT?' (primi '+TIME_LIMIT+')':''}`;
  $('limitNotice7').textContent=rows7.length>=TIME_LIMIT?'Risultati limitati ai primi 300 record: non considerare l’elenco esaustivo. Per gli elenchi più lunghi servirà la paginazione.':'';
- const box=$('table7');box.replaceChildren();
+ const box=$('table7');if(box._atletiObserver7){box._atletiObserver7.disconnect();box._atletiObserver7=null;}box.replaceChildren();
  if(t==='anagrafica_genitori'&&['segreteria','direttivo'].includes(role)){
   for(const g of filtered){const card=text('section','','stat7');card.append(text('h3',formatLabel(t,g)),text('p','Figli: '+(g._figli||'Nessun collegamento')),text('p','Telefono: '+(g.telefono||'—')),text('p','Email: '+(g.email||'—')));if(role==='segreteria'){const b=text('button','Modifica');b.type='button';b.onclick=()=>void buildForm(t,g);card.append(b);}box.append(card);}
   if(!filtered.length)box.append(text('p','Nessun genitore trovato.'));return;
@@ -2322,6 +2367,7 @@ function renderDataTable(){
   const guida=text('p',invitiAtleti7Errore||'Spunta il nome di un atleta per preparare un invito personale. Nessuna email parte qui: l’invio è nella sezione «Invita nuovo utente» → «Inviti personali atleti».',invitiAtleti7Errore?'atleta7-warning':'muted7');
   guida.classList.add('atleta7-invite-help');box.append(guida);
   if(!invitiAtleti7Errore){const vai=text('button','✉ Vai agli inviti atleti','cellBtn7');vai.type='button';vai.onclick=()=>void apriModuloInvito();box.append(vai);}
+  atletiOrdineBar7(box);
  }
  if(!filtered.length){box.append(text('p',rows7.length?'Nessun risultato per la ricerca.':'Nessun dato visibile oppure accessibile con questo ruolo.','muted7'));return}
   // Per la Segreteria, riepilogo atleti per gruppo con quote solo teoriche.
@@ -2419,6 +2465,7 @@ function renderDataTable(){
  const tbl=document.createElement('table');tbl.className='dataTable7';const thead=document.createElement('thead'),hrow=document.createElement('tr');
  const fields=m.fields.filter(f=>!hiddenReadFields.has(f.nome));
  const shownFields=(fields.length?fields:m.fields).slice(0,9);
+ if(t==='atleti'&&role==='segreteria'){const rank=f=>f.nome==='cognome'?0:f.nome==='nome'?1:2;shownFields.sort((a,b)=>rank(a)-rank(b));}
  for(const f of shownFields)hrow.append(text('th',fieldTitle(f.nome)));
  if(t==='atleti') hrow.append(text('th','Uscite acquistate'));
  if(canEdit(t)||canDelete(t))hrow.append(text('th','Azioni'));
@@ -2462,7 +2509,7 @@ if(t==='atleti'){const pacchetti=displayLookups.get('pacchetti_uscite');const to
     box.append(card);
   }
 }else{
-  tbl.append(tbody);box.append(tbl);
+  tbl.append(tbody);if(t==='atleti'&&role==='segreteria')atletiViewport7(box,tbl);else box.append(tbl);
 }
  // resolves human-readable FK labels without reloading the main dataset
  if(!displayLookupsReady.has(t)){
