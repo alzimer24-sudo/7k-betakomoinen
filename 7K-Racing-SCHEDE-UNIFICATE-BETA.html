@@ -2378,9 +2378,24 @@ function ruoliAccount7(box,filtered){
   const tbl=text('table','','dataTable7'),head=document.createElement('thead'),hr=document.createElement('tr');
   for(const label of ['Cognome','Nome','Email di accesso','Ruoli','Azioni'])hr.append(text('th',label));head.append(hr);tbl.append(head);const tbody=document.createElement('tbody');
   for(const p of rows){
-   const tr=document.createElement('tr');for(const v of [p.cognome||'—',p.nome||'—',p.email||'—',p.ruoli.map(x=>ROLES[x]||x).join(' · ')])tr.append(text('td',v));
-   const td=document.createElement('td');if(p.ruolo==='segreteria')td.append(text('span','Account protetto','muted7'));else td.append(schedaButton7('Modifica',()=>edit(p)));tr.append(td);tbody.append(tr);
+   const tr=document.createElement('tr');for(const v of [p.cognome||'—',p.nome||'—',p.email||'—',p.ruoli.map(x=>ROLES[x]||x).join(' · ')+(p.disabled?' · Disattivato':'')])tr.append(text('td',v));
+   const td=document.createElement('td');if(p.ruolo==='segreteria')td.append(text('span','Account protetto','muted7'));else {td.append(schedaButton7('Modifica',()=>edit(p)));const del=schedaButton7(p.disabled?'Riattiva':'Elimina / disattiva',()=>void removeAccount(p,del));td.append(del);}tr.append(td);tbody.append(tr);
   }tbl.append(tbody);panel.append(tbl);
+
+  async function removeAccount(p,button){
+   if(!valid()||button.disabled)return;button.disabled=true;
+   try{
+    const check=await accountReq7({action:'delete_check',id:p.id});
+    if(!valid())return;
+    const action=p.disabled?'enable':check.eliminabile?'delete':'disable';
+    const message=action==='delete'?'Eliminare definitivamente questo account? L’accesso e le credenziali saranno rimossi.':action==='disable'?'Questo account ha collegamenti o storico. Per conservarli puoi disattivare l’accesso, senza eliminare la scheda.':'Riattivare questo account?';
+    if(!confirm(message+'\n\n'+(p.email||p.id)))return;
+    if(action==='delete'&&prompt('Per confermare, scrivi esattamente l’email dell’account:', '')!==p.email)return;
+    const result=await accountReq7({action,id:p.id,email:p.email,confirm:true});
+    accountList7=null;notify(result.warning|| (action==='delete'?'Account eliminato.':action==='disable'?'Account disattivato.':'Account riattivato.'),result.warning?'error':'good');
+    if(valid())await loadModule('profili');
+   }catch(e){notify(e.message,'error');}finally{button.disabled=false;}
+  }
   function edit(p){
    panel.querySelector('.account-editor7')?.remove();
    const form=text('form','','account-editor7 scheda-unica7');form.append(text('h3','Modifica account'));
