@@ -2604,7 +2604,7 @@ function renderDataTable(){
           const wrap=document.createElement('div');wrap.className='gruppi7-tablewrap';
           const elenco=document.createElement('table');elenco.className='gruppi7-table';
           const head=document.createElement('thead'),hr=document.createElement('tr');
-          for(const label of ['Atleta','Trasporto'])hr.append(text('th',label));
+          for(const label of ['Atleta','Trasporto','Azioni'])hr.append(text('th',label));
           head.append(hr);elenco.append(head);
           const body=document.createElement('tbody');
           for(const a of membri){
@@ -2612,6 +2612,11 @@ function renderDataTable(){
             const usa=a.usa_trasporto===true;
             r.append(text('td',String(a.cognome||'')+' '+String(a.nome||'')));
             r.append(text('td',usa?'Sì':'No'));
+            const azioni=document.createElement('td');
+            const togli=text('button','Togli dal gruppo','cellBtn7');togli.type='button';
+            togli.style.cssText='white-space:normal;min-height:44px;color:#8f1430;border:1px solid #ac1732;background:#fff';
+            togli.setAttribute('aria-label','Togli '+formatLabel('atleti',a)+' dal gruppo '+g.nome);
+            togli.onclick=()=>void togliAtletaDalGruppo7(a,g,togli);azioni.append(togli);r.append(azioni);
             body.append(r);
           }
           elenco.append(body);wrap.append(elenco);card.append(wrap);
@@ -2755,8 +2760,10 @@ async function populateForeign(t,field,keepValue){
  const ctl=formInputs.get(field),target=FOREIGN[field];if(!ctl)return;
  const fixed=ctl.dataset.fixedValue;
  if(fixed){ctl.replaceChildren();const o=document.createElement('option');o.value=fixed;o.textContent='Utente collegato';ctl.append(o);ctl.value=fixed;return;}
- ctl.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent='— Seleziona —';ctl.append(blank);
- let records=[];try{records=await getLookup(target);displayLookups.set(target,records);}catch(e){blank.textContent='Non accessibile: '+e.message.slice(0,65);return;}
+ const gruppoFacoltativo=t==='atleti'&&field==='gruppo_id';
+ delete ctl.dataset.lookupFailed;
+ ctl.replaceChildren();const blank=document.createElement('option');blank.value='';blank.textContent=gruppoFacoltativo?'Nessun gruppo':'— Seleziona —';ctl.append(blank);
+ let records=[];try{records=await getLookup(target);displayLookups.set(target,records);}catch(e){blank.textContent='Non accessibile: '+e.message.slice(0,65);if(gruppoFacoltativo)ctl.dataset.lookupFailed='true';return;}
  if(role==='allenatore' && t==='allenamenti' && field==='gruppo_id'){
   try{
     displayLookups.set('allenatori_gruppi',await getLookup('allenatori_gruppi'));
@@ -2770,7 +2777,7 @@ async function populateForeign(t,field,keepValue){
  if(keepValue!==null&&keepValue!==undefined){
   if(![...ctl.options].some(o=>o.value===String(keepValue))){const old=document.createElement('option');old.value=String(keepValue);old.textContent='Valore già assegnato · '+String(keepValue).slice(0,8)+'…';ctl.append(old)}
   ctl.value=String(keepValue);
- }else if(ctl.options.length>1 && t!=='anagrafica_genitori_atleti')ctl.selectedIndex=1;
+ }else if(ctl.options.length>1 && t!=='anagrafica_genitori_atleti'&&!gruppoFacoltativo)ctl.selectedIndex=1;
  if(!ctl.value && SCHEMA[t].fields.find(f=>f.nome===field)?.obbligatorio)ctl.required=true;
 }
 async function populateDependents(t,field){
@@ -3486,6 +3493,26 @@ function schedaCoachInvite7(form,a,campi,select){
  box.append(status,text('small','Salva prima le modifiche a nominativo o email. Nessun invio automatico.','muted7'),button);form.append(box);update();
 }
 
+async function togliAtletaDalGruppo7(a,g,button){
+ if(role!=='segreteria'||section!=='gruppi'||busy||a?.gruppo_id!==g?.id||!a?.id||!session?.user?.id)return;
+ const nome=formatLabel('atleti',a),uid=session.user.id;
+ if(!confirm('Togliere '+nome+' dal gruppo «'+g.nome+'»?\n\nL’atleta resterà in anagrafica, senza gruppo. Presenze e altri dati non verranno cancellati.'))return;
+ busy=true;button.disabled=true;
+ try{
+  const stag=await rest('stagioni',{filter:readQuery({select:'id,archiviata',id:'eq.'+a.stagione_id})});
+  if(stag?.[0]?.archiviata!==false)throw Error('Stagione archiviata o non disponibile.');
+  if(role!=='segreteria'||section!=='gruppi'||session?.user?.id!==uid)throw Error('Sessione o schermata cambiata.');
+  const saved=await rest('atleti',{method:'PATCH',filter:readQuery({id:'eq.'+a.id,gruppo_id:'eq.'+g.id,stagione_id:'eq.'+a.stagione_id,select:'id,gruppo_id'}),body:{gruppo_id:null}});
+  if(saved?.length!==1||saved[0].id!==a.id||saved[0].gruppo_id!==null)throw Error('Modifica non confermata: ricarica e verifica il gruppo attuale.');
+  lookups.clear();displayLookups.clear();displayLookupsReady.clear();
+  if(role==='segreteria'&&section==='gruppi'&&session?.user?.id===uid){
+   await loadModule('gruppi');
+   const details=$('table7').querySelector('details');if(details)details.open=true;
+   notify(nome+' rimosso dal gruppo. Scheda atleta conservata.','good');
+  }
+ }catch(e){notify('Rimozione dal gruppo non riuscita: '+e.message,'error');}
+ finally{busy=false;button.disabled=false;}
+}
 async function apriModificaGruppo7(record){
  if(role!=='segreteria'||section!=='gruppi'||busy)return;
  if(record?.id){
@@ -3645,7 +3672,9 @@ async function buildForm(t,record){
 }
 function formData7(t){
  const result={};for(const f of editableFields(t,currentEdit)){
-  const c=formInputs.get(f.nome);if(!c)continue;let value=c.dataset.fixedValue||c.value;
+  const c=formInputs.get(f.nome);if(!c)continue;
+  if(t==='atleti'&&f.nome==='gruppo_id'&&c.dataset.lookupFailed)throw Error('Elenco gruppi non disponibile: ricarica prima di salvare.');
+  let value=c.dataset.fixedValue||c.value;
   if(!value){if(f.obbligatorio && !hasDefault(f))throw Error('Compila il campo «'+fieldTitle(f.nome)+'».');
     if(!currentEdit&&hasDefault(f))continue;
     result[f.nome]=null;continue;
