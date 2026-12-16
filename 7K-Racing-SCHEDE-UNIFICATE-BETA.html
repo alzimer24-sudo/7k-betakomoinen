@@ -3598,6 +3598,12 @@ async function buildForm(t,record){
  }
  if(t==='atleti'&&role==='segreteria'){schedaParentAccess7(area,record);await schedaAtletaExtra7(area,record);}
  if(t==='atleti'&&role==='segreteria')await mostraCreditiAtleta7(area,record);
+ if(t==='atleti'&&role==='segreteria'&&record?.id&&atletaPagina7){
+  const danger=text('section','','wide7');danger.style.cssText='grid-column:1/-1;border-top:1px solid #e6c6ce;margin-top:18px;padding-top:16px';
+  danger.append(text('h3','Eliminazione atleta'),text('p','Solo per schede errate. Gli atleti con storico sportivo, certificati, dotazioni o account personale sono protetti.','muted7'));
+  const del=text('button','Elimina atleta','cellBtn7 danger');del.type='button';del.style.cssText='min-height:44px;color:#a5102b;border:1px solid #a5102b;background:#fff';
+  del.onclick=()=>void eliminaAtletaErrato7(record,del);danger.append(del);area.append(danger);
+ }
  $('saveRecord7').textContent=t==='atleti'&&role==='segreteria'?'Salva scheda atleta':record?'Salva modifiche su Supabase':'Inserisci su Supabase';
  if(record&&!atletaPagina7)outer.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -3717,6 +3723,22 @@ async function saveRecord(event){
   if(t==='atleti'&&role==='segreteria'&&section===t){const saved=rows7.find(x=>x.id===changed[0].id)||changed[0];await apriSchedaAtleta7(saved,true);}
  }catch(e){notify('Salvataggio non riuscito: '+e.message,'error')}
  finally{busy=false;b.disabled=false}
+}
+async function eliminaAtletaErrato7(rec,button){
+ if(role!=='segreteria'||section!=='atleti'||!atletaPagina7||busy||atletaCaricamento7||currentEdit?.id!==rec.id||!canDelete('atleti'))return;
+ const nome=formatLabel('atleti',rec);
+ if(!confirm('Eliminare definitivamente '+nome+'?\n\nSaranno rimossi la scheda e i suoi collegamenti anagrafici; genitori, allenatori e gruppi non verranno eliminati. Lo storico e gli account personali sono protetti. Le modifiche non salvate andranno perse.'))return;
+ if(prompt('Per confermare la cancellazione di '+nome+', scrivi ELIMINA')!=='ELIMINA')return;
+ busy=true;button.disabled=true;$('saveRecord7').disabled=true;
+ try{
+  const deleted=await rest('atleti',{method:'DELETE',filter:dbFilterFor('atleti',rec)});
+  if(!Array.isArray(deleted)||deleted.length!==1||deleted[0].id!==rec.id)throw Error('Eliminazione non confermata: verifica i permessi o ricarica.');
+  atletaListaModo7();currentEdit=null;schedaUnica7=null;formInputs.clear();
+  lookups.clear();displayLookups.clear();displayLookupsReady.clear();
+  notify('Atleta eliminato: '+nome+'.','good');
+  await loadModule('atleti');
+ }catch(e){notify('Eliminazione non riuscita: '+e.message,'error');}
+ finally{busy=false;button.disabled=false;$('saveRecord7').disabled=false;}
 }
 async function deleteRecord(t,rec){
  if(t==='allenamenti' && rec.data<calendario7Oggi()){notify('Un allenamento passato non può essere eliminato.','error');return;}
