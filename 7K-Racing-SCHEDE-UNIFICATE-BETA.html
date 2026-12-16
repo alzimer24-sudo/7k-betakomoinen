@@ -555,6 +555,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 .roster-coach7{padding:0!important;overflow:hidden}.roster-summary7{display:flex!important;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;padding:15px 18px;list-style:none;border-left:4px solid #ae1724}.roster-summary7::-webkit-details-marker{display:none}.roster-summary7:after{content:'+';font-size:22px;font-weight:700;color:#ae1724}.roster-coach7[open]>.roster-summary7:after{content:'−'}.roster-left7{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}.roster-left7 strong{font-size:17px}.roster-left7 small{overflow-wrap:anywhere}.roster-panel7{padding:15px 18px;border-top:1px solid #ddd}.roster-table7{overflow-x:auto;margin:12px 0}.roster-table7 table{width:100%;border-collapse:collapse;min-width:560px}.roster-table7 th,.roster-table7 td{text-align:left;padding:9px;border-bottom:1px solid #ddd}.roster-table7 th{background:#f4f4f4}.roster-panel7 label{display:flex;align-items:center;gap:8px}.roster-panel7 select{max-width:100%;padding:7px}.roster-panel7 .actions7{flex-wrap:wrap}
 
 .atleti-list-tools7{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 10px 8px}.atleti-list-tools7 label{display:flex;align-items:center;gap:8px;font-weight:600}.atleti-list-tools7 select{padding:8px;max-width:100%;border:1px solid #ccc;border-radius:6px;background:#fff}.atleti-scroll-tools7{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#f3f3f4;border-top:1px solid #ddd;border-bottom:1px solid #ddd}.atleti-scroll-tools7 input[type=range]{flex:1;min-width:55px;max-width:100%;width:100%;accent-color:#ae1724;cursor:ew-resize}.atleti-scroll-tools7 button{flex:none;padding:7px 10px}.atleti-table-view7{overflow:auto;max-height:58vh;min-height:110px;max-width:100%;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.atleti-ordered-table7{border-collapse:separate!important;border-spacing:0;min-width:1100px}.atleti-ordered-table7 thead th{position:sticky!important;top:0;z-index:2;background:#16191e!important}.atleti-ordered-table7 td:nth-child(2),.atleti-ordered-table7 th:nth-child(2){min-width:135px}.atleti-ordered-table7 .atleta-flag-col7{position:sticky;left:0;z-index:1;min-width:58px;width:58px;max-width:58px;text-align:center;padding:8px 6px!important;background:#fff;border-right:1px solid #d8d8d8}.atleti-ordered-table7 tr:nth-child(even) .atleta-flag-col7{background:#fafafb}.atleti-ordered-table7 tbody tr:hover .atleta-flag-col7{background:#faf4f5}.atleti-ordered-table7 thead .atleta-flag-col7{z-index:3;top:0;left:0;background:#16191e!important}.atleta-flag-col7 input[type=checkbox]{width:17px;height:17px;margin:0;vertical-align:middle;accent-color:#ae1724;cursor:pointer}.atleti-table-view7:focus-visible{outline:2px solid #ae1724;outline-offset:-2px}@media(max-width:600px){.atleti-scroll-tools7{gap:4px;padding:6px 4px}.atleti-scroll-tools7 button{font-size:11px;padding:6px}.atleti-table-view7{max-height:55vh}}
+
+.anagrafiche-advanced7{margin:16px 10px 12px;border:1px solid #d5d5d5;border-radius:10px;padding:12px;background:#fafafa}.anagrafiche-advanced7 summary{cursor:pointer;font-weight:700;color:#333;padding:5px}.anagrafiche-advanced7 p{white-space:normal;line-height:1.45}.anagrafiche-advanced-grid7{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}.anagrafiche-advanced-grid7 button{min-height:42px;white-space:normal}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
 #app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
@@ -833,12 +835,13 @@ function renderNav(){
   const assigned=new Set();
   for(const [id,label,icon,groupNames] of categories){
    const entries=[];
-   if(seg&&id==='anagrafica')entries.push(...list(allowed('atleti','Atleti'),allowed('anagrafica_genitori','Genitori'),item('allenatori_schede7','Allenatori'),item('autisti_schede7','Autisti'),allowed('gruppi','Gruppi'),allowed('stagioni','Stagioni e archivio'),item('invita_utenti7','Invita nuovo utente',()=>void apriModuloInvito())));
+   if(seg&&id==='anagrafica')entries.push(...list(allowed('atleti','Atleti'),allowed('anagrafica_genitori','Genitori'),item('allenatori_schede7','Allenatori'),item('autisti_schede7','Autisti'),allowed('gruppi','Gruppi'),allowed('profili','Ruoli e account')));
    if(seg&&id==='allenamenti')entries.push(item('calendario_stagionale7','Calendario stagionale'),...list(allowed('allenamenti','Allenamenti'),allowed('risposte_allenamenti','Adesioni'),allowed('presenze_allenamenti','Presenze')),item('dotazioni7','Uscite allenamenti'));
    const known=new Set(entries.map(e=>e.key));
    for(const [k,m] of legal){
     if(!groupNames.includes(m.group))continue;
     assigned.add(k);
+    if(seg&&id==='anagrafica')continue; // Le funzioni storiche sono accessibili da Ruoli e account.
     if(!known.has(k))entries.push(item(k,m.label));
    }
    add(id,label,icon,entries);
@@ -1874,7 +1877,7 @@ function moduleAdvice(t){
  letture_comunicazioni:'Registra una conferma di lettura per una comunicazione visibile al tuo account, se consentito dalle policy.',
   'anagrafica_genitori':'Inserisci i recapiti dei genitori anche senza account. Questo modulo NON crea accessi e non invia email. I dati sono visibili solo alla Segreteria.',
   'anagrafica_genitori_atleti':'Associa un genitore anagrafico a un atleta: per due genitori crea due collegamenti. Non abilita l’accesso alla Area Genitori.',
- profili:'I profili sono gestiti a livello Supabase; nessun cambio di ruolo dal browser.'
+ profili:'Consulta i nominativi e i ruoli degli account. Le funzioni amministrative meno frequenti sono nella sezione Gestione avanzata.'
  };return instructions[t]||'Inserimenti, modifiche e cancellazioni disponibili in base al ruolo e alle policy RLS di Supabase. Le operazioni sono reali; usa dati fittizi durante il collaudo.'
 }
 
@@ -2351,6 +2354,31 @@ function atletiViewport7(box,tbl){
  }
 }
 
+
+function anagraficheAvanzate7(box){
+ const detail=text('details','','anagrafiche-advanced7');
+ detail.append(text('summary','Gestione avanzata · stagioni, inviti e collegamenti'));
+ detail.append(text('p','Funzioni amministrative conservate per archivio, inviti particolari e verifica dei collegamenti precedenti. Per il lavoro ordinario usa le schede Atleti e Allenatori.','muted7'));
+ const grid=text('div','','anagrafiche-advanced-grid7'),legal=new Map(legalModules());
+ const links=[['stagioni','Stagioni e archivio'],['invita_utenti7','Invita nuovo utente'],['allenatori_atleti','Assegnazioni allenatori–atleti'],['allenatori_gruppi','Assegnazioni allenatori–gruppi'],['genitori_atleti','Associazioni genitori'],['anagrafica_genitori_atleti','Collega genitori e atleti'],['contatti_genitori','Contatti genitori']];
+ for(const [key,label] of links){
+  if(key!=='invita_utenti7'&&!legal.has(key))continue;
+  const b=text('button',label);b.type='button';b.onclick=()=>key==='invita_utenti7'?void apriModuloInvito():void openSection(key);grid.append(b);
+ }
+ detail.append(grid);box.append(detail);
+}
+function ruoliAccount7(box,filtered){
+ const table=text('table','','dataTable7'),head=document.createElement('thead'),hr=document.createElement('tr');
+ for(const v of ['Cognome','Nome','Ruolo principale'])hr.append(text('th',v));head.append(hr);table.append(head);
+ const body=document.createElement('tbody');
+ const ordered=[...filtered].sort((a,b)=>String(a.cognome||'').localeCompare(String(b.cognome||''),'it',{sensitivity:'base'})||String(a.nome||'').localeCompare(String(b.nome||''),'it',{sensitivity:'base'})||String(a.ruolo||'').localeCompare(String(b.ruolo||''),'it'));
+ for(const p of ordered){const tr=document.createElement('tr');for(const v of [p.cognome||'—',p.nome||'—',ROLES[p.ruolo]||p.ruolo||'—'])tr.append(text('td',v));body.append(tr);}
+ table.append(body);
+ if(ordered.length)box.append(table);else box.append(text('p','Nessun account corrispondente.','muted7'));
+ box.append(text('p','Consultazione dei profili già registrati. I ruoli e le credenziali non sono modificabili da questa tabella.','muted7'));
+ anagraficheAvanzate7(box);
+}
+
 function renderDataTable(){
  if(section==='stato_rate'){statoRate7Mostra();return;}
  const t=section,m=SCHEMA[t];if(!m)return;
@@ -2359,6 +2387,7 @@ function renderDataTable(){
  $('count7').textContent=`${filtered.length} record mostrati${rows7.length>=TIME_LIMIT?' (primi '+TIME_LIMIT+')':''}`;
  $('limitNotice7').textContent=rows7.length>=TIME_LIMIT?'Risultati limitati ai primi 300 record: non considerare l’elenco esaustivo. Per gli elenchi più lunghi servirà la paginazione.':'';
  const box=$('table7');if(box._atletiObserver7){box._atletiObserver7.disconnect();box._atletiObserver7=null;}box.replaceChildren();
+ if(t==='profili'&&role==='segreteria'){ruoliAccount7(box,filtered);return;}
  if(t==='anagrafica_genitori'&&['segreteria','direttivo'].includes(role)){
   for(const g of filtered){const card=text('section','','stat7');card.append(text('h3',formatLabel(t,g)),text('p','Figli: '+(g._figli||'Nessun collegamento')),text('p','Telefono: '+(g.telefono||'—')),text('p','Email: '+(g.email||'—')));if(role==='segreteria'){const b=text('button','Modifica');b.type='button';b.onclick=()=>void buildForm(t,g);card.append(b);}box.append(card);}
   if(!filtered.length)box.append(text('p','Nessun genitore trovato.'));return;
