@@ -1537,6 +1537,7 @@ $('rolePicker7').onchange=async()=>{
  }catch(e){picker.value=role;notify(e.message,'error');}finally{picker.disabled=false;}
 };
 async function openSection(key){
+ if(key==='profili')accountList7=null;
  if(role==='direttivo'&&key!=='dashboard'&&!SCHEMA[key]?.read.includes('direttivo'))return;
  if(role==='allenatore'&&key==='appello7'){await apriAppello();return;}
  if(role==='allenatore'&&!['dashboard','allenamenti','atleti','uscite','comunicazioni','materiali'].includes(key))return;
@@ -1877,7 +1878,7 @@ function moduleAdvice(t){
  letture_comunicazioni:'Registra una conferma di lettura per una comunicazione visibile al tuo account, se consentito dalle policy.',
   'anagrafica_genitori':'Inserisci i recapiti dei genitori anche senza account. Questo modulo NON crea accessi e non invia email. I dati sono visibili solo alla Segreteria.',
   'anagrafica_genitori_atleti':'Associa un genitore anagrafico a un atleta: per due genitori crea due collegamenti. Non abilita l’accesso alla Area Genitori.',
- profili:'Consulta i nominativi e i ruoli degli account. Le funzioni amministrative meno frequenti sono nella sezione Gestione avanzata.'
+ profili:'Gestisci gli account, i nominativi e i ruoli. L’account Segreteria è protetto.'
  };return instructions[t]||'Inserimenti, modifiche e cancellazioni disponibili in base al ruolo e alle policy RLS di Supabase. Le operazioni sono reali; usa dati fittizi durante il collaudo.'
 }
 
@@ -2355,28 +2356,50 @@ function atletiViewport7(box,tbl){
 }
 
 
-function anagraficheAvanzate7(box){
- const detail=text('details','','anagrafiche-advanced7');
- detail.append(text('summary','Gestione avanzata · stagioni, inviti e collegamenti'));
- detail.append(text('p','Funzioni amministrative conservate per archivio, inviti particolari e verifica dei collegamenti precedenti. Per il lavoro ordinario usa le schede Atleti e Allenatori.','muted7'));
- const grid=text('div','','anagrafiche-advanced-grid7'),legal=new Map(legalModules());
- const links=[['stagioni','Stagioni e archivio'],['invita_utenti7','Invita nuovo utente'],['allenatori_atleti','Assegnazioni allenatori–atleti'],['allenatori_gruppi','Assegnazioni allenatori–gruppi'],['genitori_atleti','Associazioni genitori'],['anagrafica_genitori_atleti','Collega genitori e atleti'],['contatti_genitori','Contatti genitori']];
- for(const [key,label] of links){
-  if(key!=='invita_utenti7'&&!legal.has(key))continue;
-  const b=text('button',label);b.type='button';b.onclick=()=>key==='invita_utenti7'?void apriModuloInvito():void openSection(key);grid.append(b);
- }
- detail.append(grid);box.append(detail);
+
+let accountList7=null,accountLoad7=0;
+async function accountReq7(body){
+ await ensureFresh();
+ const response=await fetch(cfg.url+'/functions/v1/gestione-account-7k',{method:'POST',headers:{'Content-Type':'application/json','apikey':cfg.key,'Authorization':'Bearer '+session.access_token},body:JSON.stringify(body)});
+ const data=await response.json();if(!response.ok||data.success!==true)throw Error(data.errore||'Operazione non confermata');return data;
 }
 function ruoliAccount7(box,filtered){
- const table=text('table','','dataTable7'),head=document.createElement('thead'),hr=document.createElement('tr');
- for(const v of ['Cognome','Nome','Ruolo principale'])hr.append(text('th',v));head.append(hr);table.append(head);
- const body=document.createElement('tbody');
- const ordered=[...filtered].sort((a,b)=>String(a.cognome||'').localeCompare(String(b.cognome||''),'it',{sensitivity:'base'})||String(a.nome||'').localeCompare(String(b.nome||''),'it',{sensitivity:'base'})||String(a.ruolo||'').localeCompare(String(b.ruolo||''),'it'));
- for(const p of ordered){const tr=document.createElement('tr');for(const v of [p.cognome||'—',p.nome||'—',ROLES[p.ruolo]||p.ruolo||'—'])tr.append(text('td',v));body.append(tr);}
- table.append(body);
- if(ordered.length)box.append(table);else box.append(text('p','Nessun account corrispondente.','muted7'));
- box.append(text('p','Consultazione dei profili già registrati. I ruoli e le credenziali non sono modificabili da questa tabella.','muted7'));
- anagraficheAvanzate7(box);
+ const bar=text('div','','actions7');
+ bar.append(schedaButton7('＋ Nuovo account / collega ruolo',()=>void apriModuloInvito()),schedaButton7('Ricarica account',()=>{accountList7=null;renderDataTable();}));
+ box.append(bar);
+ const panel=text('div','','anagrafiche-advanced7');box.append(panel);
+ const token=++accountLoad7;
+ const valid=()=>token===accountLoad7&&section==='profili'&&role==='segreteria'&&panel.isConnected;
+ function draw(accounts){
+  if(!valid())return;panel.replaceChildren();
+  const q=$('search7').value.trim().toLocaleLowerCase('it');
+  const rows=accounts.filter(p=>[p.nome,p.cognome,p.email,...p.ruoli].some(x=>String(x||'').toLocaleLowerCase('it').includes(q))).sort((a,b)=>(String(a.cognome||'')+' '+String(a.nome||'')).localeCompare(String(b.cognome||'')+' '+String(b.nome||''),'it'));
+  $('count7').textContent=rows.length+' account';
+  const tbl=text('table','','dataTable7'),head=document.createElement('thead'),hr=document.createElement('tr');
+  for(const label of ['Cognome','Nome','Email di accesso','Ruoli','Azioni'])hr.append(text('th',label));head.append(hr);tbl.append(head);const tbody=document.createElement('tbody');
+  for(const p of rows){
+   const tr=document.createElement('tr');for(const v of [p.cognome||'—',p.nome||'—',p.email||'—',p.ruoli.map(x=>ROLES[x]||x).join(' · ')])tr.append(text('td',v));
+   const td=document.createElement('td');if(p.ruolo==='segreteria')td.append(text('span','Account protetto','muted7'));else td.append(schedaButton7('Modifica',()=>edit(p)));tr.append(td);tbody.append(tr);
+  }tbl.append(tbody);panel.append(tbl);
+  function edit(p){
+   panel.querySelector('.account-editor7')?.remove();
+   const form=text('form','','account-editor7 scheda-unica7');form.append(text('h3','Modifica account'));
+   const fields=text('div','','scheda-contact-grid7');
+   function field(label,val){const l=text('label',label),i=document.createElement('input');i.value=val||'';i.required=true;i.maxLength=100;l.append(i);fields.append(l);return i;}
+   const nome=field('Nome',p.nome),cognome=field('Cognome',p.cognome);form.append(fields,text('p','Email di accesso: '+(p.email||'—'),'muted7'));
+   const choices=p.ruolo==='atleta'?['atleta']:['genitore','allenatore','autista','direttivo'];
+   const selected=new Map(),grid=text('div','','scheda-coach-grid7');
+   const label=text('label','Ruolo principale'),main=document.createElement('select');label.append(main);
+   function refresh(){const old=main.value||p.ruolo;main.replaceChildren();for(const [v,c] of selected)if(c.checked){const opt=document.createElement('option');opt.value=v;opt.textContent=ROLES[v]||v;main.append(opt);}if([...main.options].some(o=>o.value===old))main.value=old;}
+   for(const v of choices){const l=text('label','','scheda-consenso7'),c=document.createElement('input');c.type='checkbox';c.checked=p.ruoli.includes(v);c.disabled=p.ruolo==='atleta';c.onchange=refresh;selected.set(v,c);l.append(c,text('span',ROLES[v]||v));grid.append(l);}refresh();form.append(grid,label,text('p','I ruoli legati a schede esistenti sono protetti. Per aggiungere un ruolo con nuova scheda usa Nuovo account / collega ruolo.','muted7'));
+   const save=text('button','Salva modifiche','red7');save.type='submit';const cancel=text('button','Annulla');cancel.type='button';cancel.onclick=()=>form.remove();form.append(save,cancel);
+   form.onsubmit=async e=>{e.preventDefault();if(!valid()||!main.value||!confirm('Confermi la modifica dei ruoli e del profilo di '+p.email+'?'))return;save.disabled=true;try{await accountReq7({action:'update',id:p.id,nome:nome.value,cognome:cognome.value,ruolo:main.value,ruoli:[...selected].filter(([v,c])=>c.checked).map(([v])=>v),ruolo_precedente:p.ruolo,ruoli_precedenti:p.ruoli});accountList7=null;notify('Account aggiornato.','good');await loadModule('profili');}catch(e){notify(e.message,'error');}finally{save.disabled=false;}};
+   panel.prepend(form);form.scrollIntoView({block:'start'});
+  }
+ }
+ if(accountList7){draw(accountList7);return;}
+ panel.append(text('p','Caricamento account autorizzati…','muted7'));
+ accountReq7({action:'list'}).then(d=>{if(valid()){accountList7=d.accounts;draw(accountList7);}}).catch(e=>{if(valid())panel.replaceChildren(text('p','Account non disponibili: '+e.message,'muted7'));});
 }
 
 function renderDataTable(){
@@ -4390,6 +4413,7 @@ $('notificheCampana7').onclick=()=>void notificheApri7();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(soloContatoriSegreteria7())void aggiornaContatoriSegreteria7();else{void notificheBadge7();pushRequest7();}}});
 
 async function logOut(){
+ accountList7=null;accountLoad7++;
  notificheStop7();await pushDisconnect7();
  try{if(session?.access_token)await rawReq('/auth/v1/logout',{method:'POST'})}catch{}
  storeSession(null);$('rememberSession7').checked=false;role=null;authorizedRoles7=[];rows7=[];lookups.clear();displayLookups.clear();show('app7',false);show('loginBox7');$('password7').value='';notify('Disconnessione effettuata.','good');
