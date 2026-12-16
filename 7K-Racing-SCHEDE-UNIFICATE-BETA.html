@@ -551,6 +551,8 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 #table7 .statoRate7-archivio-tab:focus-visible{outline:3px solid #e98b96;outline-offset:2px}
 
 .scheda-unica7{border:1px solid #d5d5d5!important;border-top:4px solid #ae1724!important;border-radius:12px;padding:16px;background:#fff;color:#202124;grid-column:1/-1;margin:8px 0}.scheda-unica7 h3{margin:0 0 12px;color:#a81825}.scheda-contact-grid7,.scheda-coach-grid7{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:10px}.scheda-consenso7{display:flex!important;flex-direction:row!important;align-items:flex-start!important;gap:8px!important;padding:6px 0}.scheda-consenso7 input[type=checkbox]{width:18px!important;min-width:18px!important;height:18px!important;margin:2px!important;flex:none}.scheda-accesso7{border-top:1px solid #ddd;padding:12px 0}.scheda-unica7 button{margin:8px 0}.scheda-unica7 p{overflow-wrap:anywhere}
+
+.roster-coach7{padding:0!important;overflow:hidden}.roster-summary7{display:flex!important;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;padding:15px 18px;list-style:none;border-left:4px solid #ae1724}.roster-summary7::-webkit-details-marker{display:none}.roster-summary7:after{content:'+';font-size:22px;font-weight:700;color:#ae1724}.roster-coach7[open]>.roster-summary7:after{content:'−'}.roster-left7{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}.roster-left7 strong{font-size:17px}.roster-left7 small{overflow-wrap:anywhere}.roster-panel7{padding:15px 18px;border-top:1px solid #ddd}.roster-table7{overflow-x:auto;margin:12px 0}.roster-table7 table{width:100%;border-collapse:collapse;min-width:560px}.roster-table7 th,.roster-table7 td{text-align:left;padding:9px;border-bottom:1px solid #ddd}.roster-table7 th{background:#f4f4f4}.roster-panel7 label{display:flex;align-items:center;gap:8px}.roster-panel7 select{max-width:100%;padding:7px}.roster-panel7 .actions7{flex-wrap:wrap}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
 #app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
@@ -3703,12 +3705,106 @@ async function allenatori7Elimina(a){
  }catch(err){notify('Eliminazione incompleta o non riuscita: '+err.message+'. Ricarica per controllare.','error');}
  finally{allenatori7Busy=false;}
 }
+
+/* Elenchi allenatori: esportazione del solo roster, senza recapiti o dati sanitari. */
+function rosterCompleto7(){
+ const d=allenatori7Data;
+ return !!d&&d.atleti.length<1000&&d.gruppi.length<500&&d.stagioni.length<500&&d.legami.length<1000&&d.legacy.length<1000&&d.legamiAtleti.length<1000&&d.legacyAtleti.length<1000;
+}
+function rosterDati7(a,season=''){
+ const d=allenatori7Data,groups=allenatori7GruppiAttuali(a),individuali=allenatori7AtletiAttuali(a);
+ const gs=d.gruppi.filter(g=>groups.has(g.id)&&(!season||g.stagione_id===season));
+ const nomeStagione=id=>d.stagioni.find(x=>x.id===id)?.nome||'Non indicata';
+ const rows=d.atleti.filter(x=>(groups.has(x.gruppo_id)||individuali.has(x.id))&&(!season||x.stagione_id===season))
+  .sort((x,y)=>String(x.cognome||'').localeCompare(String(y.cognome||''),'it')||String(x.nome||'').localeCompare(String(y.nome||''),'it'))
+  .map(x=>[x.cognome||'',x.nome||'',d.gruppi.find(g=>g.id===x.gruppo_id)?.nome||'Nessun gruppo',nomeStagione(x.stagione_id),groups.has(x.gruppo_id)?(individuali.has(x.id)?'Gruppo + individuale':'Gruppo'):'Individuale']);
+ const stagioni=season?nomeStagione(season):[...new Set([...gs.map(g=>nomeStagione(g.stagione_id)),...rows.map(x=>x[3])])].join(' · ')||'Tutte';
+ return {nome:allenatori7Nome(a),stagioni,gruppi:gs.map(allenatori7Gruppo).join(' · ')||'Nessun gruppo completo',rows,manuali:rows.filter(x=>x[4]==='Individuale').length};
+}
+function rosterFilename7(d,ext){return '7K-Atleti-'+d.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'')+'.'+ext;}
+function rosterLogo7(){const src=document.querySelector('img[alt="7K S.C. 7 KOMOINEN"]')?.getAttribute('src')||'';return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(src)?src:'';}
+function rosterXml7(v){return String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
+function rosterZip7(entries){
+ const enc=new TextEncoder(), parts=[],central=[];let offset=0,centralSize=0;
+ const lut=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;lut[n]=c>>>0;}
+ function crc(bytes){let c=0xffffffff;for(const b of bytes)c=lut[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+ const now=new Date(),date=((Math.max(1980,now.getFullYear())-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(),time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+ for(const [name,value] of entries){
+  const n=enc.encode(name),data=typeof value==='string'?enc.encode(value):value,check=crc(data);
+  const local=new Uint8Array(30+n.length),v=new DataView(local.buffer);
+  v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x800,true);v.setUint16(10,time,true);v.setUint16(12,date,true);v.setUint32(14,check,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,n.length,true);local.set(n,30);
+  const ch=new Uint8Array(46+n.length),cv=new DataView(ch.buffer);
+  cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x800,true);cv.setUint16(12,time,true);cv.setUint16(14,date,true);cv.setUint32(16,check,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,n.length,true);cv.setUint32(42,offset,true);ch.set(n,46);
+  parts.push(local,data);central.push(ch);offset+=local.length+data.length;centralSize+=ch.length;
+ }
+ const end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,entries.length,true);ev.setUint16(10,entries.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);
+ return [...parts,...central,end];
+}
+function rosterXlsx7(d,logo){
+ const decl='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const head=['Cognome','Nome','Gruppo di appartenenza','Stagione','Assegnazione'];
+ const rows=[['','7K RACING – Elenco atleti'],['','Allenatore: '+d.nome],['','Stagione: '+d.stagioni],['','Gruppi: '+d.gruppi],['','Totale: '+d.rows.length+' · Individuali fuori gruppo: '+d.manuali],[],head,...d.rows];
+ const sheetRows=rows.map((row,i)=>'<row r="'+(i+1)+'"'+(i===0?' ht="24" customHeight="1"':'')+'>'+row.map((v,j)=>'<c r="'+String.fromCharCode(65+j)+(i+1)+'" t="inlineStr" s="'+(i===6?1:i===0?2:0)+'"><is><t xml:space="preserve">'+rosterXml7(v)+'</t></is></c>').join('')+'</row>').join('');
+ const entries=[
+ ['[Content_Types].xml',decl+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+(logo?'<Default Extension="png" ContentType="image/png"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':'')+'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+ ['_rels/.rels',decl+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+ ['xl/workbook.xml',decl+'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Atleti assegnati" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+ ['xl/_rels/workbook.xml.rels',decl+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+rel+'/styles" Target="styles.xml"/></Relationships>'],
+ ['xl/styles.xml',decl+'<styleSheet xmlns="'+ns+'"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFAE1724"/><sz val="15"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFAE1724"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
+ ['xl/worksheets/sheet1.xml',decl+'<worksheet xmlns="'+ns+'" xmlns:r="'+rel+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="7" topLeftCell="A8" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="29" customWidth="1"/><col min="2" max="2" width="24" customWidth="1"/><col min="3" max="3" width="31" customWidth="1"/><col min="4" max="4" width="22" customWidth="1"/><col min="5" max="5" width="23" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData><autoFilter ref="A7:E'+Math.max(7,rows.length)+'"/><mergeCells count="5">'+[1,2,3,4,5].map(i=>'<mergeCell ref="B'+i+':E'+i+'"/>').join('')+'</mergeCells><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup orientation="landscape"/>'+(logo?'<drawing r:id="rId1"/>':'')+'</worksheet>']
+ ];
+ if(logo){
+  const bytes=Uint8Array.from(atob(logo.split(',')[1]),c=>c.charCodeAt(0));
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),w=dv.getUint32(16),h=dv.getUint32(20),scale=Math.min(1905000/w,680000/h),cx=Math.round(w*scale),cy=Math.round(h*scale);
+  entries.push(['xl/worksheets/_rels/sheet1.xml.rels',decl+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/drawing" Target="../drawings/drawing1.xml"/></Relationships>'],['xl/drawings/_rels/drawing1.xml.rels',decl+'<Relationships xmlns="'+pkg+'"><Relationship Id="rId1" Type="'+rel+'/image" Target="../media/logo.png"/></Relationships>'],['xl/drawings/drawing1.xml',decl+'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'+rel+'"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>30000</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>30000</xdr:rowOff></xdr:from><xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo 7K"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>'],['xl/media/logo.png',bytes]);
+ }
+ return rosterZip7(entries);
+}
+function rosterExcelDownload7(d){
+ try{
+  if(role!=='segreteria'||section!==ALLENATORI7_SEZIONE||!rosterCompleto7())throw Error('Elenco incompleto o sessione non valida.');
+  const url=URL.createObjectURL(new Blob(rosterXlsx7(d,rosterLogo7()),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  const link=document.createElement('a');link.href=url;link.download=rosterFilename7(d,'xlsx');document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }catch(e){notify('Esportazione Excel non riuscita: '+e.message,'error');}
+}
+function rosterPdf7(d){
+ if(role!=='segreteria'||section!==ALLENATORI7_SEZIONE||!rosterCompleto7()){notify('Elenco incompleto o sessione non valida.','error');return;}
+ const win=window.open('','_blank');if(!win){notify('Consenti le finestre popup per stampare o salvare il PDF.','error');return;}
+ win.opener=null;
+ const doc=win.document;doc.title=rosterFilename7(d,'pdf');
+ const style=doc.createElement('style');style.textContent='@page{size:A4 landscape;margin:15mm}body{font:13px Arial,sans-serif;color:#222;margin:24px}header{display:flex;align-items:center;gap:18px;border-bottom:3px solid #ae1724;padding-bottom:12px}header img{width:180px;max-height:80px;object-fit:contain}h1{font-size:23px;margin:0;color:#a81825}p{margin:8px 0}table{width:100%;border-collapse:collapse;margin:15px 0}th,td{text-align:left;padding:8px;border-bottom:1px solid #ccc}th{background:#eee}thead{display:table-header-group}tr{break-inside:avoid}button{padding:9px 16px;margin:14px 0}@media print{body{margin:0}button,.print-note{display:none}}';doc.head.append(style);
+ const el=(tag,val)=>{const x=doc.createElement(tag);if(val!==undefined)x.textContent=val;return x;};
+ const header=el('header'),logo=rosterLogo7();let img=null;if(logo){img=el('img');img.alt='7K Racing';img.src=logo;header.append(img);}header.append(el('h1','7K RACING · Elenco atleti assegnati'));doc.body.append(header);
+ for(const str of ['Allenatore: '+d.nome,'Stagione: '+d.stagioni,'Gruppi: '+d.gruppi,'Totale atleti: '+d.rows.length+' · Individuali fuori gruppo: '+d.manuali])doc.body.append(el('p',str));
+ const table=el('table'),thead=el('thead'),hr=el('tr');for(const c of ['Cognome','Nome','Gruppo di appartenenza','Stagione','Assegnazione'])hr.append(el('th',c));thead.append(hr);table.append(thead);const body=el('tbody');for(const row of d.rows){const tr=el('tr');for(const c of row)tr.append(el('td',c));body.append(tr);}table.append(body);doc.body.append(table);
+ if(!d.rows.length)doc.body.append(el('p','Nessun atleta assegnato.'));
+ const print=el('button','Stampa / Salva come PDF');print.onclick=()=>win.print();const note=el('p','Nella finestra di stampa scegli Salva come PDF.');note.className='print-note';doc.body.append(note,print);win.focus();
+ if(img&&!img.complete){img.addEventListener('load',()=>win.print(),{once:true});img.addEventListener('error',()=>win.print(),{once:true});}else win.print();
+}
+function rosterCoachCard7(a){
+ const card=allenatori7El('details',null,'allenatori7-card roster-coach7');
+ const all=rosterDati7(a),sum=allenatori7El('summary',null,'roster-summary7'),left=allenatori7El('span',null,'roster-left7');left.append(allenatori7El('strong',all.nome),allenatori7El('small',all.gruppi+' · '+all.rows.length+' atleti','muted7'));sum.append(left,allenatori7El('span',a.profilo_id?'Account collegato':'Senza account','allenatori7-stato'));card.append(sum);
+ const panel=allenatori7El('div',null,'roster-panel7'),bar=allenatori7El('div',null,'actions7'),label=allenatori7El('label','Stagione '),select=document.createElement('select');
+ const opt=(value,name)=>{const o=document.createElement('option');o.value=value;o.textContent=name;select.append(o);};
+ opt('','Tutte le stagioni');for(const season of allenatori7Data.stagioni)opt(season.id,season.nome||'Stagione');label.append(select);bar.append(label);panel.append(bar);
+ const out=allenatori7El('div',null,'roster-table7');panel.append(out);
+ const actions=allenatori7El('div',null,'actions7');const excel=allenatori7Bottone('Esporta Excel (.xlsx)',()=>rosterExcelDownload7(rosterDati7(a,select.value)),'primary7'),pdf=allenatori7Bottone('Stampa / PDF',()=>rosterPdf7(rosterDati7(a,select.value)));actions.append(excel,pdf);panel.append(actions);
+ const modify=allenatori7El('div',null,'actions7');modify.append(allenatori7Bottone('Modifica scheda e accesso',()=>allenatori7ApriModulo(a)),allenatori7Bottone('Elimina scheda',()=>void allenatori7Elimina(a),'allenatori7-danger'));panel.append(modify);
+ if(!rosterCompleto7()){excel.disabled=pdf.disabled=true;panel.append(allenatori7El('p','Elenco potenzialmente incompleto: esportazione bloccata.','muted7'));}
+ function refresh(){
+  const d=rosterDati7(a,select.value);out.replaceChildren(allenatori7El('p',d.rows.length+' atleti · '+d.manuali+' individuali fuori gruppo','muted7'));
+  if(!d.rows.length){out.append(allenatori7El('p','Nessun atleta assegnato.','muted7'));return;}
+  const table=document.createElement('table'),thead=document.createElement('thead'),hr=document.createElement('tr');for(const h of ['Cognome','Nome','Gruppo','Stagione','Assegnazione'])hr.append(allenatori7El('th',h));thead.append(hr);table.append(thead);const tb=document.createElement('tbody');for(const row of d.rows){const tr=document.createElement('tr');for(const c of row)tr.append(allenatori7El('td',c));tb.append(tr);}table.append(tb);out.append(table);
+ }
+ select.onchange=refresh;refresh();card.append(panel);return card;
+}
+
 function allenatori7Render(){
  if(role!=='segreteria'||section!==ALLENATORI7_SEZIONE||!allenatori7Data)return;
  const root=$('table7');root.replaceChildren();
  const bar=allenatori7El('div',null,'allenatori7-actions');
  bar.append(allenatori7Bottone('＋ Nuovo allenatore',()=>allenatori7ApriModulo(), 'primary7'));
- bar.append(allenatori7El('span','Seleziona un allenatore per modificare i gruppi e visualizzare gli atleti assegnati.','muted7'));
+ bar.append(allenatori7El('span','Clicca sul nome dell’allenatore per vedere ed esportare il suo elenco. Le assegnazioni di gruppo e individuali sono riunite senza duplicati.','muted7'));
  root.append(bar);
  const needle=$('search7').value.trim().toLocaleLowerCase('it');
  const tutti=allenatori7Data.allenatori;
@@ -3718,28 +3814,7 @@ function allenatori7Render(){
  else if(!filtered.length)root.append(allenatori7El('p','Nessun allenatore corrisponde alla ricerca.','muted7'));
  const lista=allenatori7El('div',null,'allenatori7-lista');
  for(const a of filtered.sort((a,b)=>allenatori7Nome(a).localeCompare(allenatori7Nome(b),'it'))){
-  const card=allenatori7El('article',null,'allenatori7-card');
-  const heading=allenatori7El('div',null,'allenatori7-cardhead');
-  heading.append(allenatori7El('h3',allenatori7Nome(a)));
-  heading.append(allenatori7El('span',a.profilo_id?'Account collegato':'Senza account','allenatori7-stato'));
-  card.append(heading);
-  const contatti=[a.telefono,a.email].filter(Boolean).join(' · ');
-  if(contatti)card.append(allenatori7El('p',contatti,'muted7'));
-  const groups=allenatori7GruppiAttuali(a);
-  const gs=[...allenatori7Data.gruppi].filter(g=>groups.has(g.id));
-  card.append(allenatori7El('p',gs.length?'Gruppi: '+gs.map(allenatori7Gruppo).join(' · '):'Nessun gruppo assegnato.','allenatori7-riepilogo'));
-  const individuali=allenatori7AtletiAttuali(a);
-  card.append(allenatori7El('p','Assegnazioni individuali: '+individuali.size,'muted7'));
-  const membri=allenatori7Data.atleti.filter(x=>groups.has(x.gruppo_id)||individuali.has(x.id)).sort((x,y)=>String(x.cognome||'').localeCompare(String(y.cognome||''),'it'));
-  const details=document.createElement('details');
-  const summary=allenatori7El('summary','Atleti assegnati, senza duplicati ('+membri.length+')');details.append(summary);
-  if(membri.length){const list=document.createElement('ul');for(const m of membri){const l=allenatori7El('li',String(m.cognome||'')+' '+String(m.nome||'')+' · '+allenatori7Gruppo(allenatori7Data.gruppi.find(g=>g.id===m.gruppo_id)||{nome:'Gruppo'}));list.append(l);}details.append(list);}
-  else details.append(allenatori7El('p','Nessun atleta assegnato attraverso i gruppi.','muted7'));
-  card.append(details);
-  const buttons=allenatori7El('div',null,'actions7');
-  buttons.append(allenatori7Bottone('Modifica gruppi e atleti',()=>allenatori7ApriModulo(a)));
-  buttons.append(allenatori7Bottone('Elimina',()=>void allenatori7Elimina(a),'allenatori7-danger'));
-  card.append(buttons);lista.append(card);
+  lista.append(rosterCoachCard7(a));
  }
  root.append(lista);
  const collegati=new Set(tutti.map(a=>a.profilo_id).filter(Boolean));
