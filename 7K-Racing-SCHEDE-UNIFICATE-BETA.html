@@ -567,6 +567,22 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 .atleta-nuovo-bar7{padding:14px 10px;display:flex;justify-content:center;border-top:1px solid #dedede}
 .atleta-nuovo-bar7 button{min-width:min(100%,230px);font-size:16px;font-weight:700;padding:12px 20px}
 
+
+#moduleBox7.atleti-compact7 #moduleHelp7,#moduleBox7.atleti-compact7 #reloadModule7,#moduleBox7.atleti-compact7 #count7,#moduleBox7.atleti-compact7 .atleti-scroll-tools7{display:none!important}
+#moduleBox7.atleti-compact7 #listTools7{display:flex;align-items:center;justify-content:flex-start!important;gap:12px;flex-wrap:wrap;margin:8px 0}
+#moduleBox7.atleti-compact7 #listTools7>.atleti-list-tools7{padding:0;margin:0}
+#moduleBox7.atleti-compact7 #listTools7>label{display:flex;align-items:center;gap:7px;flex:0 1 270px;min-width:0}
+#moduleBox7.atleti-compact7 #search7{width:100%;min-width:80px}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7{min-width:0!important;table-layout:fixed;font-size:12px;white-space:normal;width:100%}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7 th,#moduleBox7.atleti-compact7 .atleti-ordered-table7 td{padding:7px 5px;max-width:none;overflow-wrap:anywhere;white-space:normal;box-sizing:border-box}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7 td:nth-child(2),#moduleBox7.atleti-compact7 .atleti-ordered-table7 th:nth-child(2){min-width:0}
+#moduleBox7.atleti-compact7 .atleta-flag-col7{min-width:40px;width:7%;max-width:none}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7 th:nth-child(4){width:14%}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7 th:nth-child(5){width:23%}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7 th:nth-child(6){width:9%}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7 th:last-child{width:16%}
+#moduleBox7.atleti-compact7 .atleti-ordered-table7 .cellBtn7{white-space:normal;margin:0;max-width:100%;overflow-wrap:anywhere}
+.atleta-nuovo-bar7{gap:10px;flex-wrap:wrap}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
 #app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
@@ -1554,7 +1570,7 @@ async function openSection(key){
  if(role==='allenatore'&&!['dashboard','allenamenti','atleti','uscite','comunicazioni','materiali'].includes(key))return;
  if(role==='autista'){await apriAutista7();return;}
  if(role==='atleta'){if(key==='risposte_allenamenti'){section=key;renderNav();show('dashboard7',false);show('moduleBox7',true);show('createDetails7',false);$('moduleName7').textContent='Conferma allenamenti';await loadAdesioniGenitore();}else if(key==='trasferte_extra7'){await apriTrasferteExtraGenitore();}else await apriMioAtleta7();return;}
- section=key;currentEdit=null;rows7=[];if(key==='stato_rate')statoRate7Vista='aperte';$('search7').value='';$('search7').closest('label').style.display='';renderNav();
+ $('moduleBox7').classList.remove('atleti-compact7');$('listTools7').querySelector('.atleti-list-tools7')?.remove();section=key;currentEdit=null;rows7=[];if(key==='stato_rate')statoRate7Vista='aperte';$('search7').value='';$('search7').closest('label').style.display='';renderNav();
  show('dashboard7',key==='dashboard');show('moduleBox7',key!=='dashboard');
  if(key==='dashboard')await loadDashboard();else if(key==='allenatori_schede7')await allenatori7Carica();else if(key==='autisti_schede7')await autisti7Carica();else if(key==='calendario_stagionale7')await calendario7Carica();else if(key==='dotazioni7'&&role==='segreteria')await dotazioni7Carica();else await loadModule(key);
  schedeAllenamenti7();
@@ -2211,6 +2227,8 @@ async function coachModule7(key,id){
 }
 async function loadModule(key){
  if(atletaPagina7)atletaListaModo7();
+ $('moduleBox7').classList.toggle('atleti-compact7',key==='atleti'&&role==='segreteria');
+ $('listTools7').querySelector('.atleti-list-tools7')?.remove();
  const id=++loadSerial;const m=SCHEMA[key];if(!m)return;
  $('moduleGroup7').textContent=m.group;
  $('moduleName7').textContent=(role==='segreteria'&&ALLENAMENTI_SOTTOSEZIONI7.includes(key))
@@ -2335,6 +2353,7 @@ function atletaListaModo7(){
  $('atletaBack7').classList.add('hide7');$('createDetails7').open=false;
 }
 function atletaSchedaModo7(record){
+ $('moduleBox7').classList.remove('atleti-compact7');
  atletaPagina7=true;atletaDirty7=false;$('app7').classList.add('atleta-pagina7');
  const nav=$('app7').querySelector('.sidebar7');if(nav)nav.style.setProperty('display','none','important');
  $('moduleGroup7').textContent='ANAGRAFICHE · ATLETI';
@@ -2360,7 +2379,7 @@ async function tornaListaAtleti7(){
  await loadModule('atleti');$('moduleBox7').scrollIntoView({block:'start'});
 }
 function nuovoAtletaBottone7(box){
- const row=text('div','','atleta-nuovo-bar7');const b=text('button','＋ Nuovo atleta','red7');b.type='button';b.onclick=()=>void apriSchedaAtleta7();row.append(b);box.append(row);
+ const row=text('div','','atleta-nuovo-bar7');const b=text('button','＋ Nuovo atleta','red7');b.type='button';b.onclick=()=>void apriSchedaAtleta7();row.append(b);if(!invitiAtleti7Errore){const inv=text('button','Inviti selezionati');inv.type='button';inv.onclick=()=>void apriModuloInvito();row.append(inv);}box.append(row);
 }
 
 let atletiOrdine7='cognome',atletiScrollX7=0,atletiScrollY7=0;
@@ -2383,7 +2402,7 @@ function atletiOrdineBar7(box){
   const o=document.createElement('option');o.value=v;o.textContent=l;sel.append(o);
  }
  sel.value=atletiOrdine7;sel.onchange=()=>{atletiOrdine7=sel.value;atletiScrollX7=atletiScrollY7=0;renderDataTable();};lab.append(sel);
- bar.append(lab,text('span','Intestazione fissa · scorri a destra e sinistra','muted7'));box.append(bar);
+ bar.append(lab);box.append(bar);
 }
 function atletiViewport7(box,tbl){
  const controls=text('div','','atleti-scroll-tools7');
@@ -2479,12 +2498,7 @@ function renderDataTable(){
   for(const g of filtered){const card=text('section','','stat7');card.append(text('h3',formatLabel(t,g)),text('p','Figli: '+(g._figli||'Nessun collegamento')),text('p','Telefono: '+(g.telefono||'—')),text('p','Email: '+(g.email||'—')));if(role==='segreteria'){const b=text('button','Modifica');b.type='button';b.onclick=()=>void buildForm(t,g);card.append(b);}box.append(card);}
   if(!filtered.length)box.append(text('p','Nessun genitore trovato.'));return;
  }
- if(t==='atleti'&&role==='segreteria'){
-  const guida=text('p',invitiAtleti7Errore||'Spunta il nome di un atleta per preparare un invito personale. Nessuna email parte qui: l’invio è nella sezione «Invita nuovo utente» → «Inviti personali atleti».',invitiAtleti7Errore?'atleta7-warning':'muted7');
-  guida.classList.add('atleta7-invite-help');box.append(guida);
-  if(!invitiAtleti7Errore){const vai=text('button','✉ Vai agli inviti atleti','cellBtn7');vai.type='button';vai.onclick=()=>void apriModuloInvito();box.append(vai);}
-  atletiOrdineBar7(box);
- }
+ if(t==='atleti'&&role==='segreteria'){const tools=$('listTools7');tools.querySelector('.atleti-list-tools7')?.remove();atletiOrdineBar7(tools);if(invitiAtleti7Errore)box.append(text('p',invitiAtleti7Errore,'atleta7-warning'));}
  if(!filtered.length){box.append(text('p',rows7.length?'Nessun risultato per la ricerca.':'Nessun dato visibile oppure accessibile con questo ruolo.','muted7'));if(t==='atleti'&&role==='segreteria')nuovoAtletaBottone7(box);return}
   // Per la Segreteria, riepilogo atleti per gruppo con quote solo teoriche.
   if(t==='gruppi'&&role==='segreteria'){
@@ -2580,11 +2594,11 @@ function renderDataTable(){
   }
  const tbl=document.createElement('table');tbl.className='dataTable7';const thead=document.createElement('thead'),hrow=document.createElement('tr');
  const fields=m.fields.filter(f=>!hiddenReadFields.has(f.nome));
- const shownFields=(fields.length?fields:m.fields).slice(0,9);
- if(t==='atleti'&&role==='segreteria'){const rank=f=>f.nome==='cognome'?0:f.nome==='nome'?1:2;shownFields.sort((a,b)=>rank(a)-rank(b));}
+ let shownFields=(fields.length?fields:m.fields).slice(0,9);
+ if(t==='atleti'&&role==='segreteria')shownFields=['cognome','nome','stagione_id','gruppo_id','anno_nascita'].map(k=>fields.find(f=>f.nome===k)).filter(Boolean);
  if(t==='atleti'&&role==='segreteria'){const th=text('th','Invito','atleta-flag-col7');th.scope='col';th.title='Seleziona per invito personale';hrow.append(th);}
- for(const f of shownFields)hrow.append(text('th',fieldTitle(f.nome)));
- if(t==='atleti') hrow.append(text('th','Uscite acquistate'));
+ for(const f of shownFields)hrow.append(text('th',t==='atleti'&&role==='segreteria'&&f.nome==='anno_nascita'?'Anno':fieldTitle(f.nome)));
+ if(t==='atleti'&&role!=='segreteria') hrow.append(text('th','Uscite acquistate'));
  if(canEdit(t)||canDelete(t))hrow.append(text('th','Azioni'));
  thead.append(hrow);tbl.append(thead);const tbody=document.createElement('tbody');
  for(const rec of filtered){const row=document.createElement('tr');
@@ -2599,11 +2613,11 @@ function renderDataTable(){
 if(t==='materiali' && f.nome==='url' && rec.file_path){const b=text('button','▶ Guarda video');b.type='button';b.onclick=()=>{b.disabled=true;void guardaVideo7(rec.file_path,b)};td.replaceChildren(b);td.title='Video privato';}
 else if(t==='materiali' && f.nome==='url'){   const videoUrl=String(rec[f.nome]??'');   if(videoUrl.startsWith('https://')){     const link=document.createElement('a');     link.href=videoUrl;     link.target='_blank';     link.rel='noopener noreferrer';     link.textContent='▶ Guarda video';     td.replaceChildren(link);   } }
 row.append(td)}
-if(t==='atleti'){const pacchetti=displayLookups.get('pacchetti_uscite');const totale=pacchetti?pacchetti.filter(p=>p.atleta_id===rec.id).reduce((somma,p)=>somma+Number(p.uscite_acquistate||0),0):'—';row.append(text('td',totale));}
+if(t==='atleti'&&role!=='segreteria'){const pacchetti=displayLookups.get('pacchetti_uscite');const totale=pacchetti?pacchetti.filter(p=>p.atleta_id===rec.id).reduce((somma,p)=>somma+Number(p.uscite_acquistate||0),0):'—';row.append(text('td',totale));}
                             if(canEdit(t)||canDelete(t)){
    const td=document.createElement('td');
    if(canEdit(t)&&m.pk.length===1&&!(t==='allenamenti'&&rec.data<calendario7Oggi())){const edit=text('button',t==='atleti'&&role==='segreteria'?'Apri scheda':'Modifica','cellBtn7');edit.type='button';edit.onclick=()=>t==='atleti'&&role==='segreteria'?void apriSchedaAtleta7(rec):void buildForm(t,rec);td.append(edit)}
-   if(canDelete(t)&&!(t==='allenamenti'&&rec.data<calendario7Oggi())){const del=text('button','Elimina','cellBtn7 danger');del.type='button';del.onclick=()=>void deleteRecord(t,rec);td.append(del)}
+   if(canDelete(t)&&!(t==='atleti'&&role==='segreteria')&&!(t==='allenamenti'&&rec.data<calendario7Oggi())){const del=text('button','Elimina','cellBtn7 danger');del.type='button';del.onclick=()=>void deleteRecord(t,rec);td.append(del)}
    row.append(td);
   }
   tbody.append(row);
