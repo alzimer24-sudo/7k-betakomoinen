@@ -583,6 +583,13 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 #moduleBox7.atleti-compact7 .atleti-ordered-table7 th:last-child{width:16%}
 #moduleBox7.atleti-compact7 .atleti-ordered-table7 .cellBtn7{white-space:normal;margin:0;max-width:100%;overflow-wrap:anywhere}
 .atleta-nuovo-bar7{gap:10px;flex-wrap:wrap}
+
+#app7.atleti-full-list7 .layout7{display:block!important;grid-template-columns:1fr!important}
+#app7.atleti-full-list7 #workspace7{width:100%;min-width:0}
+#app7.atleti-full-list7 #moduleBox7{width:100%;box-sizing:border-box}
+#app7.atleti-full-list7:not(.atleta-pagina7) #moduleBox7>.actions7:first-child{margin-top:0;gap:8px;align-items:center}
+#atletiMenuBack7{border:1px solid #ae1724;color:#ae1724;font-weight:700;white-space:normal}
+#app7.atleta-pagina7 #atletiMenuBack7{display:none!important}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
 #app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
@@ -613,7 +620,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
  <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Area di lavoro <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="notificheCampana7" aria-label="Notifiche">🔔 Notifiche</button><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
  <div class="layout7"><nav class="sidebar7" aria-label="Menu del gestionale" style="display:block!important;width:100%;"><strong style="padding:8px;display:block">Menu</strong><div id="nav7" class="navInner7" style="display:grid!important;"></div></nav><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Dashboard · Dati reali</h2><p class="muted7">Gli elenchi mostrano solo i dati che Supabase consente di leggere al tuo account. I contatori sono limitati ai record caricati.</p><div class="stack7" id="stats7"></div><p class="muted7" style="margin-top:18px">Seleziona una sezione dal menu. Le operazioni sono protette dalle regole RLS sul server; la schermata, da sola, non sostituisce tali regole.</p></section>
- <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Ricarica elenco</button><button type="button" id="atletaBack7" class="hide7">← Torna all’elenco atleti</button></div><p id="moduleHelp7" class="muted7"></p>
+ <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Ricarica elenco</button><button type="button" id="atletiMenuBack7" class="hide7">← Torna al menu principale</button><button type="button" id="atletaBack7" class="hide7">← Torna all’elenco atleti</button></div><p id="moduleHelp7" class="muted7"></p>
  <details id="createDetails7" class="hide7"><summary>+ Nuovo inserimento</summary><form id="recordForm7"><div id="fieldGrid7" class="formgrid7"></div><div class="actions7"><button type="submit" class="red7" id="saveRecord7">Salva su Supabase</button><button type="button" id="cancelForm7">Annulla</button></div></form></details>
  <div id="listTools7" class="actions7" style="justify-content:space-between"><label style="font-size:13px">Cerca nei record caricati <input type="search" class="search7" id="search7" placeholder="Cerca..." autocomplete="off"></label><small id="count7" class="muted7"></small></div><div class="tableWrap7" id="table7"></div><p id="limitNotice7" class="muted7"></p></section>
  </div></div></section>
@@ -839,6 +846,7 @@ function schedeAllenamenti7(){
 // Menu semplice per ruolo: le categorie non modificano le autorizzazioni.
 let menuCategoria7='',menuRuolo7='';
 function renderNav(){
+ atletiMenuLayout7();
  document.body.classList.toggle('genitore-ui',role==='genitore');
  if(menuRuolo7!==role||section==='dashboard'){menuCategoria7='';menuRuolo7=role;}
  const nav=$('nav7');nav.replaceChildren();nav.classList.add('menuSemplice7');
@@ -2227,6 +2235,7 @@ async function coachModule7(key,id){
 }
 async function loadModule(key){
  if(atletaPagina7)atletaListaModo7();
+ atletiMenuLayout7();
  $('moduleBox7').classList.toggle('atleti-compact7',key==='atleti'&&role==='segreteria');
  $('listTools7').querySelector('.atleti-list-tools7')?.remove();
  const id=++loadSerial;const m=SCHEMA[key];if(!m)return;
@@ -2346,16 +2355,23 @@ let riepilogoUsciteGruppi7=new Map();
 
 
 let atletaPagina7=false,atletaCaricamento7=false,atletaDirty7=false;
+function atletiMenuLayout7(){
+ const full=role==='segreteria'&&section==='atleti';
+ const app=$('app7');app.classList.toggle('atleti-full-list7',full);
+ const nav=app.querySelector('.sidebar7');if(nav)nav.style.setProperty('display',full||atletaPagina7?'none':'block','important');
+ $('atletiMenuBack7').classList.toggle('hide7',!full||atletaPagina7);
+ if(!full){$('moduleBox7').classList.remove('atleti-compact7');$('listTools7').querySelector('.atleti-list-tools7')?.remove();}
+}
 function atletaListaModo7(){
  atletaPagina7=false;atletaDirty7=false;
  $('app7').classList.remove('atleta-pagina7');
- const nav=$('app7').querySelector('.sidebar7');if(nav)nav.style.setProperty('display','block','important');
+ atletiMenuLayout7();
  $('atletaBack7').classList.add('hide7');$('createDetails7').open=false;
 }
 function atletaSchedaModo7(record){
  $('moduleBox7').classList.remove('atleti-compact7');
  atletaPagina7=true;atletaDirty7=false;$('app7').classList.add('atleta-pagina7');
- const nav=$('app7').querySelector('.sidebar7');if(nav)nav.style.setProperty('display','none','important');
+ atletiMenuLayout7();
  $('moduleGroup7').textContent='ANAGRAFICHE · ATLETI';
  $('moduleName7').textContent=record?'Scheda atleta · '+[record.cognome,record.nome].filter(Boolean).join(' '):'Nuovo atleta';
  $('moduleHelp7').textContent='Compila la scheda completa e salva. Gli inviti di accesso richiedono una conferma separata.';
@@ -4504,6 +4520,7 @@ $('logout7').onclick=()=>void logOut();
 $('refresh7').onclick=async()=>{if(APP_VARIANT_7K){const u=new URL(location.href);u.searchParams.set('v',Date.now().toString());location.replace(u.href);return;}try{lookups.clear();displayLookups.clear();displayLookupsReady.clear();await openSection(section);notify('Dati aggiornati da Supabase.','good')}catch(e){notify(e.message,'error')}};
 $('reloadModule7').onclick=async()=>{lookups.clear();displayLookups.clear();displayLookupsReady.clear();if(section==='autista7')await apriAutista7();else if(section==='mio_atleta7')await apriMioAtleta7();else if(section==='allenatori_schede7')await allenatori7Carica();else if(section==='calendario_stagionale7')await calendario7Carica();else if(section==='invita_utenti7')await apriModuloInvito();else await loadModule(section)};
 $('recordForm7').onsubmit=saveRecord;
+$('atletiMenuBack7').onclick=()=>{if(busy||atletaCaricamento7||atletaPagina7)return;menuCategoria7='';void openSection('dashboard').then(()=>{if(section==='dashboard')$('app7').scrollIntoView({block:'start'});});};
 $('atletaBack7').onclick=()=>void tornaListaAtleti7();
 $('recordForm7').addEventListener('input',()=>{if(atletaPagina7&&!atletaCaricamento7&&!busy)atletaDirty7=true;});
 $('recordForm7').addEventListener('change',()=>{if(atletaPagina7&&!atletaCaricamento7&&!busy)atletaDirty7=true;});
