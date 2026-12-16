@@ -2549,11 +2549,25 @@ function renderDataTable(){
   if(t==='gruppi'&&role==='segreteria'){
     const intro=text('h3','Atleti iscritti per gruppo');
     intro.className='gruppi7-title';box.append(intro);
+    const groupList=text('ul','','atleti-app-list7');groupList.setAttribute('aria-label','Elenco gruppi modificabili');
+    for(const g of [...filtered].sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'it',{numeric:true}))){
+     const li=text('li',''),info=text('div','','atleti-app-name7');
+     info.append(text('span',g.nome||'Gruppo senza nome'));
+     const stagione=text('small',prettyValue('gruppi','stagione_id',g.stagione_id),'muted7');
+     if(stagione.textContent===String(g.stagione_id))stagione.textContent='';else stagione.style.display='block';
+     info.append(stagione);
+     const edit=text('button','Modifica gruppo','atleti-app-open7');edit.type='button';
+     edit.setAttribute('aria-label','Modifica gruppo '+(g.nome||''));
+     edit.onclick=()=>void apriModificaGruppo7(g);li.append(info,edit);groupList.append(li);
+    }
+    box.append(groupList);
+    const nuovo=text('button','＋ Nuovo gruppo','red7');nuovo.type='button';nuovo.onclick=()=>void apriModificaGruppo7(null);box.append(nuovo);
+    const dettaglio=document.createElement('details');dettaglio.style.marginTop='16px';dettaglio.append(text('summary','Visualizza atleti e conteggi delle uscite'));box.append(dettaglio);
      box.append(text('p','Consulta gli atleti, il trasporto stagionale e il conteggio delle uscite.','muted7'));
-    if(erroreElencoGruppi7)box.append(text('p','Elenco atleti non disponibile: '+erroreElencoGruppi7,'muted7'));
-    else if(!elencoAtletiGruppi7)box.append(text('p','Caricamento elenco atleti non disponibile.','muted7'));
+    if(erroreElencoGruppi7)dettaglio.append(text('p','Elenco atleti non disponibile: '+erroreElencoGruppi7,'muted7'));
+    else if(!elencoAtletiGruppi7)dettaglio.append(text('p','Caricamento elenco atleti non disponibile.','muted7'));
     else{
-      if(elencoAtletiGruppi7.length>=1000){box.append(text('p','Attenzione: elenco limitato ai primi 1000 atleti; verificare i totali prima di usarli.','muted7'));}
+      if(elencoAtletiGruppi7.length>=1000){dettaglio.append(text('p','Attenzione: elenco limitato ai primi 1000 atleti; verificare i totali prima di usarli.','muted7'));}
       const cards=document.createElement('div');cards.className='gruppi7-grid';
       for(const g of [...filtered].sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'it', {numeric:true}))){
         const membri=elencoAtletiGruppi7.filter(a=>a.gruppo_id===g.id).sort((a,b)=>(String(a.cognome||'')+' '+String(a.nome||'')).localeCompare(String(b.cognome||'')+' '+String(b.nome||''),'it'));
@@ -2604,7 +2618,7 @@ function renderDataTable(){
         }
         cards.append(card);
       }
-      box.append(cards);
+      dettaglio.append(cards);
     }
   }
  const tbl=document.createElement('table');tbl.className='dataTable7';const thead=document.createElement('thead'),hrow=document.createElement('tr');
@@ -2691,6 +2705,7 @@ function makeControl(t,f,value){
  else if(['note','messaggio','descrizione','attrezzatura'].includes(f.nome)){control=document.createElement('textarea');control.maxLength=3000;}
  else{control=document.createElement('input');control.type=f.nome==='url'?'url':f.nome==='email'?'email':f.nome==='telefono'?'tel':'text';control.maxLength=500;}
  if(['quota_corso','quota_trasporto'].includes(f.nome))control.min='0';
+ if(t==='gruppi'&&f.nome==='uscite_previste'){control.min='0';control.max='100000';control.step='1';}
  control.name=f.nome;control.id='field7_'+f.nome;
  if(value!==null&&value!==undefined&&!FOREIGN[f.nome]){control.value=String(value).slice(0,f.tipo.includes('time without')?5:undefined)}
  if(!hasDefault(f)&&f.obbligatorio&&value===null)control.required=true;
@@ -3235,14 +3250,15 @@ async function mostraCreditiAtleta7(area,atleta){
     sezioni.push(text('p','L’atleta non è ancora assegnato a un gruppo.','muted7'));
    }else{
     // Un gruppo 20 USCITE, 35 USCITE, ecc. indica le uscite comprese nel corso.
-    const gruppoRighe=await rest('gruppi',{filter:readQuery({select:'id,nome',id:'eq.'+atleta.gruppo_id,limit:'1'})});
+    const gruppoRighe=await rest('gruppi',{filter:readQuery({select:'id,nome,uscite_previste',id:'eq.'+atleta.gruppo_id,limit:'1'})});
     const gruppo=gruppoRighe[0];
     const match=/^\s*(\d+)\s+USCITE\b/i.exec(gruppo?.nome||'');
-    if(!match){
-     sezioni.push(text('p','Numero di uscite non ricavabile dal nome del gruppo: controlla il corso assegnato.','muted7'));
+    const dotazione=gruppo?.uscite_previste;
+    if(dotazione==null&&!match){
+     sezioni.push(text('p','Numero di uscite non ancora impostato nel gruppo.','muted7'));
     }else{
-     const previste=Number(match[1]);
-     if(!Number.isSafeInteger(previste)||previste<=0)throw Error('Numero di uscite del gruppo non valido.');
+     const previste=Number(dotazione??match[1]);
+     if(!Number.isSafeInteger(previste)||previste<0)throw Error('Numero di uscite del gruppo non valido.');
      const presenze=await rest('presenze_allenamenti',{filter:readQuery({
       select:'allenamento_id',atleta_id:'eq.'+atleta.id,presente:'eq.true',limit:'1000'
      })});
@@ -3470,6 +3486,19 @@ function schedaCoachInvite7(form,a,campi,select){
  box.append(status,text('small','Salva prima le modifiche a nominativo o email. Nessun invio automatico.','muted7'),button);form.append(box);update();
 }
 
+async function apriModificaGruppo7(record){
+ if(role!=='segreteria'||section!=='gruppi'||busy)return;
+ if(record?.id){
+  try{
+   const stag=await rest('stagioni',{filter:readQuery({select:'id,archiviata',id:'eq.'+record.stagione_id})});
+   if(stag?.[0]?.archiviata!==false)throw Error('Stagione archiviata o non disponibile. Gruppo in sola consultazione.');
+   if(role!=='segreteria'||section!=='gruppi'||busy)return;
+  }catch(e){notify(e.message,'error');return;}
+ }
+ show('createDetails7',true);
+ try{await buildForm('gruppi',record);if(section==='gruppi'){$('createDetails7').open=true;$('createDetails7').scrollIntoView({behavior:'smooth',block:'start'});}}
+ catch(e){notify('Scheda gruppo non disponibile: '+e.message,'error');}
+}
 async function buildForm(t,record){
  schedaUnica7=null;
  if(t==='allenamenti' && record?.data<calendario7Oggi()){notify('Un allenamento passato non può essere modificato.','error');return;}
@@ -3493,6 +3522,13 @@ async function buildForm(t,record){
  }
  for(const dep of ['stagione_id','allenamento_id','quota_id','uscita_id'])if(formInputs.has(dep)){
   formInputs.get(dep).addEventListener('change',()=>void populateDependents(t,dep));
+ }
+ if(t==='gruppi'&&role==='segreteria'){
+  const stagione=formInputs.get('stagione_id');
+  if(record?.id&&stagione){stagione.disabled=true;stagione.closest('label').append(text('small','La stagione di un gruppo esistente resta invariata per proteggere i collegamenti.','muted7'));}
+  const nome=formInputs.get('nome');if(nome)nome.required=true;
+  const titolo=text('h3',record?.id?'Modifica gruppo · '+record.nome:'Nuovo gruppo','wide7');area.prepend(titolo);
+  area.append(text('p','Puoi modificare nome e numero di uscite previste. I collegamenti esistenti non vengono cancellati.','wide7 muted7'));
  }
  // Una sola scheda per la Segreteria: il certificato resta nella tabella riservata.
  if(t==='atleti'&&role==='segreteria'){
@@ -3649,6 +3685,11 @@ async function saveRecord(event){
  try{
   const extra7=schedaExtraSnapshot7(t);if(extra7===false)return;
   const payload=formData7(t);
+  if(t==='gruppi'){
+   payload.nome=String(payload.nome||'').trim();if(!payload.nome)throw Error('Inserisci il nome del gruppo.');
+   if(currentEdit?.id)delete payload.stagione_id;
+   if(payload.uscite_previste!==null&&payload.uscite_previste!==undefined&&(!Number.isInteger(payload.uscite_previste)||payload.uscite_previste<0||payload.uscite_previste>100000))throw Error('Inserisci un numero intero di uscite da 0 a 100000.');
+  }
   if(t==='allenamenti' && ((currentEdit?.data||'')<calendario7Oggi() && !!currentEdit || (payload.data||'')<calendario7Oggi()))throw Error('Un allenamento passato non può essere inserito o modificato.');
 
   // Prima del salvataggio: non ammettere lo stesso genitore in entrambe le caselle.
