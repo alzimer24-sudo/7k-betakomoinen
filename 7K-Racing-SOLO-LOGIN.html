@@ -590,6 +590,15 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 #app7.atleti-full-list7:not(.atleta-pagina7) #moduleBox7>.actions7:first-child{margin-top:0;gap:8px;align-items:center}
 #atletiMenuBack7{border:1px solid #ae1724;color:#ae1724;font-weight:700;white-space:normal}
 #app7.atleta-pagina7 #atletiMenuBack7{display:none!important}
+/* Elenco semplificato esclusivamente nell'app Segreteria. */
+.atleti-app-list7{list-style:none;padding:0;margin:8px 0 16px;border:1px solid #ead8dc;border-radius:12px;overflow:hidden}
+.atleti-app-list7>li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px;min-height:60px;color:#242126;border-bottom:1px solid #f0dce1;box-sizing:border-box}
+.atleti-app-list7>li:nth-child(odd){background:#fce8ee}
+.atleti-app-list7>li:nth-child(even){background:#fff}
+.atleti-app-list7>li:last-child{border-bottom:0}
+.atleti-app-name7{font-size:15px;line-height:1.35;font-weight:650;overflow-wrap:anywhere;min-width:0}
+.atleti-app-list7 .atleti-app-open7{font-size:13px;font-weight:650;min-height:44px;width:auto;max-width:100%;margin:0;padding:8px 12px;white-space:nowrap;border:1px solid #ac1732;border-radius:8px;background:#fff;color:#8f1430;cursor:pointer}
+.atleti-app-list7 .atleti-app-open7:focus-visible{outline:2px solid #8f1430;outline-offset:2px}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
 #app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
@@ -2523,6 +2532,19 @@ function renderDataTable(){
  }
  if(t==='atleti'&&role==='segreteria'){const tools=$('listTools7');tools.querySelector('.atleti-list-tools7')?.remove();atletiOrdineBar7(tools);if(invitiAtleti7Errore)box.append(text('p',invitiAtleti7Errore,'atleta7-warning'));}
  if(!filtered.length){box.append(text('p',rows7.length?'Nessun risultato per la ricerca.':'Nessun dato visibile oppure accessibile con questo ruolo.','muted7'));if(t==='atleti'&&role==='segreteria')nuovoAtletaBottone7(box);return}
+ if(t==='atleti'&&role==='segreteria'&&APP_ID_7K==='segreteria'){
+  const list=text('ul','','atleti-app-list7');
+  list.setAttribute('aria-label','Elenco atleti');
+  for(const rec of filtered){
+   const li=text('li',''),name=text('span',formatLabel('atleti',rec)||'Atleta senza nome','atleti-app-name7');
+   const btn=text('button','Apri scheda','atleti-app-open7');btn.type='button';
+   btn.setAttribute('aria-label','Apri scheda di '+name.textContent);
+   btn.onclick=()=>void apriSchedaAtleta7(rec);li.append(name,btn);list.append(li);
+  }
+  box.append(list);nuovoAtletaBottone7(box);
+  if(!displayLookupsReady.has(t)){displayLookupsReady.add(t);void warmDisplayLookups(t);}
+  return;
+ }
    // Riepilogo sportivo degli atleti per gruppo.
   if(t==='gruppi'&&role==='segreteria'){
     const intro=text('h3','Atleti iscritti per gruppo');
@@ -3348,6 +3370,13 @@ async function schedaAtletaExtra7(area,record){
  const note=text('p','Recapiti visibili alla Segreteria. Salva prima di inviare un invito.','muted7');box.append(note);
  const consent=text('label','','scheda-consenso7');const check=document.createElement('input');check.type='checkbox';consent.append(check,text('span','Confermo di essere autorizzato; per un minorenne ho acquisito il consenso del genitore o tutore.'));box.append(consent);
  const btn=schedaButton7('Invia invito personale atleta',()=>{});btn.disabled=true;box.append(btn);
+ if(APP_ID_7K==='segreteria'&&record?.id&&!invitiAtleti7Errore){
+  const pending=text('label','','scheda-consenso7'),flag=document.createElement('input');
+  flag.type='checkbox';flag.checked=invitiAtleti7InAttesa.has(record.id);
+  flag.addEventListener('input',e=>e.stopPropagation());
+  flag.addEventListener('change',e=>{e.stopPropagation();void invitiAtleti7Segna(record,flag);});
+  pending.append(flag,text('span','Seleziona per invito personale successivo'));box.append(pending);
+ }
  let linked=false,locked=false;
  const valid=()=>schedaUnica7===state&&sport.isConnected&&section==='atleti'&&role==='segreteria';
  const refreshButton=()=>{btn.disabled=!state.contactsReady||!record?.id||linked||locked||!check.checked||!state.phone.value.trim()||!inviti7EmailValida(inviti7Mail(state.email.value))||state.phone.value.trim()!==state.originalPhone||inviti7Mail(state.email.value)!==state.originalEmail;};
