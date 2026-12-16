@@ -554,7 +554,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 
 .roster-coach7{padding:0!important;overflow:hidden}.roster-summary7{display:flex!important;align-items:center;justify-content:space-between;gap:14px;cursor:pointer;padding:15px 18px;list-style:none;border-left:4px solid #ae1724}.roster-summary7::-webkit-details-marker{display:none}.roster-summary7:after{content:'+';font-size:22px;font-weight:700;color:#ae1724}.roster-coach7[open]>.roster-summary7:after{content:'−'}.roster-left7{display:flex;flex-direction:column;gap:5px;flex:1;min-width:0}.roster-left7 strong{font-size:17px}.roster-left7 small{overflow-wrap:anywhere}.roster-panel7{padding:15px 18px;border-top:1px solid #ddd}.roster-table7{overflow-x:auto;margin:12px 0}.roster-table7 table{width:100%;border-collapse:collapse;min-width:560px}.roster-table7 th,.roster-table7 td{text-align:left;padding:9px;border-bottom:1px solid #ddd}.roster-table7 th{background:#f4f4f4}.roster-panel7 label{display:flex;align-items:center;gap:8px}.roster-panel7 select{max-width:100%;padding:7px}.roster-panel7 .actions7{flex-wrap:wrap}
 
-.atleti-list-tools7{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 10px 8px}.atleti-list-tools7 label{display:flex;align-items:center;gap:8px;font-weight:600}.atleti-list-tools7 select{padding:8px;max-width:100%;border:1px solid #ccc;border-radius:6px;background:#fff}.atleti-scroll-tools7{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#f3f3f4;border-top:1px solid #ddd;border-bottom:1px solid #ddd}.atleti-scroll-tools7 input[type=range]{flex:1;min-width:55px;max-width:100%;width:100%;accent-color:#ae1724;cursor:ew-resize}.atleti-scroll-tools7 button{flex:none;padding:7px 10px}.atleti-table-view7{overflow:auto;max-height:58vh;min-height:110px;max-width:100%;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.atleti-ordered-table7{border-collapse:separate!important;border-spacing:0;min-width:1100px}.atleti-ordered-table7 thead th{position:sticky!important;top:0;z-index:2;background:#16191e!important}.atleti-ordered-table7 td:first-child,.atleti-ordered-table7 th:first-child{min-width:135px}.atleti-table-view7:focus-visible{outline:2px solid #ae1724;outline-offset:-2px}@media(max-width:600px){.atleti-scroll-tools7{gap:4px;padding:6px 4px}.atleti-scroll-tools7 button{font-size:11px;padding:6px}.atleti-table-view7{max-height:55vh}}
+.atleti-list-tools7{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:12px 10px 8px}.atleti-list-tools7 label{display:flex;align-items:center;gap:8px;font-weight:600}.atleti-list-tools7 select{padding:8px;max-width:100%;border:1px solid #ccc;border-radius:6px;background:#fff}.atleti-scroll-tools7{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#f3f3f4;border-top:1px solid #ddd;border-bottom:1px solid #ddd}.atleti-scroll-tools7 input[type=range]{flex:1;min-width:55px;max-width:100%;width:100%;accent-color:#ae1724;cursor:ew-resize}.atleti-scroll-tools7 button{flex:none;padding:7px 10px}.atleti-table-view7{overflow:auto;max-height:58vh;min-height:110px;max-width:100%;position:relative;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.atleti-ordered-table7{border-collapse:separate!important;border-spacing:0;min-width:1100px}.atleti-ordered-table7 thead th{position:sticky!important;top:0;z-index:2;background:#16191e!important}.atleti-ordered-table7 td:nth-child(2),.atleti-ordered-table7 th:nth-child(2){min-width:135px}.atleti-ordered-table7 .atleta-flag-col7{position:sticky;left:0;z-index:1;min-width:58px;width:58px;max-width:58px;text-align:center;padding:8px 6px!important;background:#fff;border-right:1px solid #d8d8d8}.atleti-ordered-table7 tr:nth-child(even) .atleta-flag-col7{background:#fafafb}.atleti-ordered-table7 tbody tr:hover .atleta-flag-col7{background:#faf4f5}.atleti-ordered-table7 thead .atleta-flag-col7{z-index:3;top:0;left:0;background:#16191e!important}.atleta-flag-col7 input[type=checkbox]{width:17px;height:17px;margin:0;vertical-align:middle;accent-color:#ae1724;cursor:pointer}.atleti-table-view7:focus-visible{outline:2px solid #ae1724;outline-offset:-2px}@media(max-width:600px){.atleti-scroll-tools7{gap:4px;padding:6px 4px}.atleti-scroll-tools7 button{font-size:11px;padding:6px}.atleti-table-view7{max-height:55vh}}
 </style><style id="mobile-menu-fix-7k">
 /* Keep the authenticated role menu visible in Android WebView and mobile browsers. */
 #app7 .layout7 > .sidebar7 { display:block !important; width:100%; box-sizing:border-box; }
@@ -2466,18 +2466,20 @@ function renderDataTable(){
  const fields=m.fields.filter(f=>!hiddenReadFields.has(f.nome));
  const shownFields=(fields.length?fields:m.fields).slice(0,9);
  if(t==='atleti'&&role==='segreteria'){const rank=f=>f.nome==='cognome'?0:f.nome==='nome'?1:2;shownFields.sort((a,b)=>rank(a)-rank(b));}
+ if(t==='atleti'&&role==='segreteria'){const th=text('th','Invito','atleta-flag-col7');th.scope='col';th.title='Seleziona per invito personale';hrow.append(th);}
  for(const f of shownFields)hrow.append(text('th',fieldTitle(f.nome)));
  if(t==='atleti') hrow.append(text('th','Uscite acquistate'));
  if(canEdit(t)||canDelete(t))hrow.append(text('th','Azioni'));
  thead.append(hrow);tbl.append(thead);const tbody=document.createElement('tbody');
- for(const rec of filtered){const row=document.createElement('tr');for(const f of shownFields){const td=text('td',prettyValue(t,f.nome,rec[f.nome]));td.title=String(rec[f.nome]??'');
-if(t==='atleti'&&role==='segreteria'&&f.nome==='nome'){
- const riga=document.createElement('label');riga.className='atleta7-flag';
+ for(const rec of filtered){const row=document.createElement('tr');
+ if(t==='atleti'&&role==='segreteria'){
+ const td=text('td','','atleta-flag-col7');
  const flag=document.createElement('input');flag.type='checkbox';flag.checked=invitiAtleti7InAttesa.has(rec.id);flag.disabled=!!invitiAtleti7Errore;
  flag.setAttribute('aria-label','Prepara invito personale per '+formatLabel('atleti',rec));
  flag.onchange=()=>void invitiAtleti7Segna(rec,flag);
- riga.append(flag,text('span',String(rec.nome||'')));td.replaceChildren(riga);
-}
+ td.append(flag);row.append(td);
+ }
+ for(const f of shownFields){const td=text('td',prettyValue(t,f.nome,rec[f.nome]));td.title=String(rec[f.nome]??'');
 if(t==='materiali' && f.nome==='url' && rec.file_path){const b=text('button','▶ Guarda video');b.type='button';b.onclick=()=>{b.disabled=true;void guardaVideo7(rec.file_path,b)};td.replaceChildren(b);td.title='Video privato';}
 else if(t==='materiali' && f.nome==='url'){   const videoUrl=String(rec[f.nome]??'');   if(videoUrl.startsWith('https://')){     const link=document.createElement('a');     link.href=videoUrl;     link.target='_blank';     link.rel='noopener noreferrer';     link.textContent='▶ Guarda video';     td.replaceChildren(link);   } }
 row.append(td)}
