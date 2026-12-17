@@ -622,6 +622,26 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 @media(max-width:760px){#app7 .sidebar7 #nav7.menuSemplice7{grid-template-columns:repeat(2,minmax(0,1fr))}#app7 .sidebar7 #nav7 .menuTile7{min-height:74px;font-size:14px}}
 </style><style id="navigazione-unica-7k">
 body:has(#notificheDialog7[open]) #app7{visibility:hidden}
+#app7 #moduleHelp7,#app7 #moduleGroup7,.statusStrip7,#app7 .sidebar7>strong,#app7 #user7{display:none!important}
+#app7.nav-content7 #app7Header7{display:none!important}
+#app7.nav-content7 #navBackGlobal7{position:sticky;top:0;z-index:20}
+#app7 .sidebar7 #nav7.menuSub7{grid-template-columns:1fr!important}
+#app7 .sidebar7 #nav7.menuSub7 .menuEntry7{min-height:56px;text-align:left;align-items:flex-start;padding:12px 16px}
+#app7 .sidebar7 #nav7.menuSub7 .menuEntry7:nth-of-type(even){background:#fce8ee;color:#241a1e;border-color:#efd3da}
+#app7 .sidebar7 #nav7.menuSub7 .menuEntry7:nth-of-type(odd){background:white;color:#241a1e;border-color:#efd3da}
+#table7:has(details[data-nav-screen7][open])>:not(details[data-nav-screen7][open]):not(:has(details[data-nav-screen7][open])),
+#table7 :is(div,section,details):has(details[data-nav-screen7][open])>:not(details[data-nav-screen7][open]):not(:has(details[data-nav-screen7][open])){display:none!important}
+#table7 :is(div,section):has(details[data-nav-screen7][open]){grid-template-columns:1fr!important}
+#moduleBox7:has(details[data-nav-screen7][open]) #listTools7,
+#moduleBox7:has(details[data-nav-screen7][open]) #reloadModule7{display:none!important}
+#table7 details[data-nav-screen7]{border:1px solid #e6d5da;border-radius:10px;padding:8px;margin:6px 0}
+#table7 details[data-nav-screen7]:not([open]):nth-child(odd){background:#fce8ee}
+#table7 details[data-nav-screen7]:not([open]):nth-child(even){background:#fff}
+#table7 details[data-nav-screen7]>summary{min-height:48px;display:list-item;padding:12px;font-weight:700;cursor:pointer}
+#table7 details[data-nav-screen7][open]>summary{display:block;border-bottom:1px solid #eee;margin-bottom:8px;cursor:default}
+#table7.appello-aperto7>.appello-scelta7{display:none!important}
+#table7:not(.appello-aperto7)>.appello-elenco7{display:none!important}
+#app7.atleta-pagina7 #atletaBack7{position:sticky;top:0;z-index:20;min-height:48px}
 #app7 .layout7{display:block!important;grid-template-columns:1fr!important}
 #app7.nav-menu7 #workspace7{display:none!important}
 #app7.nav-content7 #workspace7{width:100%;min-width:0}
@@ -657,12 +677,12 @@ body:has(#notificheDialog7[open]) #app7{visibility:hidden}
 <div class="statusStrip7">7K Racing · Versione di prova</div>
 <main class="appShell7">
  <div id="alert7" role="status" aria-live="polite" class="notice7 hide7"></div>
- <div class="panel7 safety7"><strong>Versione di sviluppo:</strong> questa pagina è separata dal sito principale. Ogni inserimento, modifica o eliminazione effettuata qui agisce però sul <strong>database reale</strong> di Supabase. Usare soltanto dati di test finché i moduli non sono stati collaudati. Non usare chiavi <code>service_role</code> o segrete.</div>
- <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><div><label for="password7">Password</label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="password" id="password7" required autocomplete="current-password" style="flex:1;min-width:0"><button type="button" id="passwordToggle7" aria-controls="password7" aria-label="Mostra password" style="flex:none;min-height:47px;white-space:nowrap">👁 Mostra</button></div></div><label style="display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600"><input type="checkbox" id="rememberSession7" style="width:20px;min-height:20px;height:20px;flex:none;margin:0"> Rimani collegato su questo dispositivo</label><small class="muted7">Attivalo solo su un dispositivo personale.</small><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p class="muted7">Accedi con la tua email e la password personale.</p><p><a href="reset-password.html">Primo accesso / Password dimenticata?</a></p><p class="muted7">Per il primo accesso apri il link ricevuto nell’invito della Segreteria.</p></section>
- <section id="app7" class="hide7"><div class="panel7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Area di lavoro <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="notificheCampana7" aria-label="Notifiche">🔔 Notifiche</button><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
+ <div class="panel7 safety7"><strong>Beta:</strong> le modifiche agiscono sui dati reali.</div>
+ <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><div><label for="password7">Password</label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="password" id="password7" required autocomplete="current-password" style="flex:1;min-width:0"><button type="button" id="passwordToggle7" aria-controls="password7" aria-label="Mostra password" style="flex:none;min-height:47px;white-space:nowrap">👁 Mostra</button></div></div><label style="display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600"><input type="checkbox" id="rememberSession7" style="width:20px;min-height:20px;height:20px;flex:none;margin:0"> Rimani collegato su questo dispositivo</label><small class="muted7">Attivalo solo su un dispositivo personale.</small><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p><a href="reset-password.html">Primo accesso / Password dimenticata?</a></p><p class="muted7">Primo accesso: usa il link ricevuto via email.</p></section>
+ <section id="app7" class="hide7"><div class="panel7" id="app7Header7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Area di lavoro <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="notificheCampana7" aria-label="Notifiche">🔔 Notifiche</button><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
  <button type="button" id="navBackGlobal7">← Indietro</button><div class="layout7"><nav class="sidebar7" aria-label="Menu del gestionale" style="display:block!important;width:100%;"><strong style="padding:8px;display:block">Menu</strong><div id="nav7" class="navInner7" style="display:grid!important;"></div></nav><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Riepilogo</h2><div class="stack7" id="stats7"></div></section>
- <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Ricarica elenco</button><button type="button" id="atletiMenuBack7" class="hide7">← Torna al menu principale</button><button type="button" id="atletaBack7" class="hide7">← Torna all’elenco atleti</button></div><p id="moduleHelp7" class="muted7"></p>
+ <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Aggiorna</button><button type="button" id="atletiMenuBack7" class="hide7">← Torna al menu principale</button><button type="button" id="atletaBack7" class="hide7">← Indietro</button></div><p id="moduleHelp7" class="muted7"></p>
  <details id="createDetails7" class="hide7"><summary>+ Nuovo inserimento</summary><form id="recordForm7"><div id="fieldGrid7" class="formgrid7"></div><div class="actions7"><button type="submit" class="red7" id="saveRecord7">Salva</button><button type="button" id="cancelForm7">Annulla</button></div></form></details>
  <div id="listTools7" class="actions7" style="justify-content:space-between"><label style="font-size:13px">Cerca <input type="search" class="search7" id="search7" placeholder="Cerca..." autocomplete="off"></label><small id="count7" class="muted7"></small></div><div class="tableWrap7" id="table7"></div><p id="limitNotice7" class="muted7"></p></section>
  </div></div></section>
@@ -904,7 +924,7 @@ function navScreenSet7(mode){
  if(nav)nav.style.setProperty('display',mode==='menu'?'block':'none','important');
 }
 async function navBack7(){
- if(busy||atletaCaricamento7)return;
+ if(busy||atletaCaricamento7||(section==='invita_utenti7'&&inviti7Busy))return;
  if(atletaPagina7){await tornaListaAtleti7();return;}
  if(section!=='dashboard'){
   const detail=$('createDetails7');
@@ -924,6 +944,16 @@ async function navBack7(){
    if(confirm('Tornare all’elenco?')){calendario7Editing=null;calendario7Creazione=false;calendario7Render();}
    return;
   }
+  const tableRoot=$('table7');
+  if(section==='appello7'&&tableRoot.classList.contains('appello-aperto7')){
+   tableRoot._appelloBack7?.();return;
+  }
+  const expanded=[...tableRoot.querySelectorAll('details[data-nav-screen7][open]')].pop();
+  if(expanded){
+   if(expanded.querySelector('button[type=submit]:disabled')||expanded.querySelector('button[data-nav-busy7]:disabled'))return;
+   if(expanded.querySelector('form')&&!confirm('Tornare all’elenco senza salvare?'))return;
+   expanded.open=false;expanded.querySelector('summary')?.focus();return;
+  }
   const roster=$('table7').querySelector('.roster-coach7[open]');
   if(roster){roster.open=false;roster.querySelector('summary')?.focus();return;}
  }
@@ -936,7 +966,7 @@ function renderNav(){
  atletiMenuLayout7();
  document.body.classList.toggle('genitore-ui',role==='genitore');
  if(menuRuolo7!==role||section==='dashboard'){menuCategoria7='';menuRuolo7=role;}
- const nav=$('nav7');nav.replaceChildren();nav.classList.add('menuSemplice7');
+ const nav=$('nav7');nav.replaceChildren();nav.classList.add('menuSemplice7');$('table7').classList.remove('appello-aperto7');
  const groups=[];
  const add=(id,label,icon,items)=>{if(items.length)groups.push({id,label,icon,items});};
  const item=(key,label,action)=>({key,label,action:action||(()=>void openSection(key))});
@@ -1273,15 +1303,15 @@ async function apriAppello(){
  const gruppiIndividuali=new Set(ath.filter(x=>individuali.has(x.id)).map(x=>x.gruppo_id));
  const eventi=al.filter(x=>gids.has(x.gruppo_id)||gruppiIndividuali.has(x.gruppo_id)).sort((a,b)=>(b.data+b.ora).localeCompare(a.data+a.ora));
  if(!eventi.length){$('count7').textContent='Nessun allenamento assegnato';root.append(text('p','Chiedi alla Segreteria di assegnare i gruppi oppure inserisci un allenamento.'));return;}
- const scelta=coachInput7(root,'Allenamento','select');for(const a of eventi)coachOption7(scelta,a.id,formatLabel('allenamenti',a)+' · '+(gr.find(x=>x.id===a.gruppo_id)?.nome||'Gruppo'));
+ root.classList.remove('appello-aperto7');const sceltaArea=text('div','','appello-scelta7');root.append(sceltaArea);const scelta=coachInput7(sceltaArea,'Allenamento','select');for(const a of eventi)coachOption7(scelta,a.id,formatLabel('allenamenti',a)+' · '+(gr.find(x=>x.id===a.gruppo_id)?.nome||'Gruppo'));
  const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const ultimo=eventi.find(a=>a.data<=oggi);if(ultimo)scelta.value=ultimo.id;
- const list=text('div','');root.append(list);let seq=0;
+ const list=text('div','','appello-elenco7');root.append(list);let seq=0;const apri=text('button','Apri appello','red7');apri.type='button';sceltaArea.append(apri);root._appelloBack7=()=>{if(scelta.disabled)return;if(!confirm('Tornare alla scelta dell’allenamento?'))return;seq++;root.classList.remove('appello-aperto7');list.replaceChildren();scelta.focus();};
  async function render(){
- const serial=++seq,a=eventi.find(x=>x.id===scelta.value);list.replaceChildren(text('p','Caricamento adesioni…'));
+ const serial=++seq,a=eventi.find(x=>x.id===scelta.value);list.replaceChildren(text('h3',formatLabel('allenamenti',a)),text('p','Caricamento adesioni…'));
  try{
  const filtro=readQuery({select:'*',allenamento_id:'eq.'+a.id,limit:'1000'});
  const [risposte,presenze]=await Promise.all([rest('risposte_allenamenti',{filter:filtro}),rest('presenze_allenamenti',{filter:filtro})]);
- if(serial!==seq||id!==loadSerial||section!=='appello7')return;list.replaceChildren();
+ if(serial!==seq||id!==loadSerial||section!=='appello7')return;list.replaceChildren(text('h3',formatLabel('allenamenti',a)));
  const roster=ath.filter(x=>x.gruppo_id===a.gruppo_id&&(gids.has(x.gruppo_id)||individuali.has(x.id))).sort((x,y)=>formatLabel('atleti',x).localeCompare(formatLabel('atleti',y),'it'));
  const by=new Map(risposte.map(x=>[x.atleta_id,x])),saved=new Map(presenze.map(x=>[x.atleta_id,x]));
  const stats=text('p',''),table=document.createElement('table');table.className='dataTable7';const head=document.createElement('thead'),hr=document.createElement('tr');for(const x of ['Atleta','Adesione','Presente'])hr.append(text('th',x));head.append(hr);table.append(head);const body=document.createElement('tbody'),flags=[];
@@ -1305,7 +1335,7 @@ async function apriAppello(){
  };list.append(save);
  }catch(e){if(serial===seq&&id===loadSerial){list.replaceChildren(text('p','Errore: '+e.message));notify(e.message,'error')}}
  }
- scelta.onchange=()=>void render();await render();
+ apri.onclick=()=>{root.classList.add('appello-aperto7');void render();};
  }catch(e){if(id===loadSerial){$('count7').textContent='Errore';notify(e.message,'error')}}
 }
 
@@ -1438,9 +1468,7 @@ function inviti7Disegna(problemi=[]){
  if(section!=='invita_utenti7')return;
  const root=$('table7');root.replaceChildren();
  if(problemi.length){const warn=inviti7Crea('div','Alcune anagrafiche non sono disponibili: '+problemi.join(' | '),'inviti7-attenzione');root.append(warn);}
- const nota=inviti7Crea('p',null,'muted7');nota.append('Gli inviti sono inviati tramite il servizio Supabase già configurato. ');
- nota.append('Per una persona con più ruoli, spunta tutte le sue schede e inserisci la stessa email personale su ciascuna. Verrà inviato un solo invito. Le schede non si uniscono automaticamente. ');
- nota.append('Gli atleti usano normalmente l’accesso dei genitori. Gli accessi personali autorizzati sono gestiti separatamente in fondo a questa pagina.');
+ const nota=inviti7Crea('p','Per più ruoli, seleziona le schede della stessa persona con la stessa email.','muted7');
  root.append(nota);
  const dir=coachForm7(root,'＋ Invita membro del direttivo');
  const dn=coachInput7(dir,'Nome','text'),dc=coachInput7(dir,'Cognome','text'),de=coachInput7(dir,'Email personale','email');
@@ -1466,8 +1494,8 @@ function inviti7Disegna(problemi=[]){
  const clear=inviti7Crea('button','Deseleziona tutto');clear.type='button';
  const refresh=inviti7Crea('button','Aggiorna anagrafiche');refresh.type='button';
  actions.append(send,clear,refresh);root.append(actions);
- const esistente=inviti7Crea('label');const confermaEsistente=inviti7Crea('input');confermaEsistente.type='checkbox';esistente.append(confermaEsistente,document.createTextNode(' Confermo anche l’aggiunta di ruoli ad account già esistenti, se corrispondono alla stessa persona.'));root.append(esistente);
- const status=inviti7Crea('p','Nessun invito verrà inviato senza la tua conferma.','muted7');status.setAttribute('role','status');root.append(status);
+ const esistente=inviti7Crea('label');const confermaEsistente=inviti7Crea('input');confermaEsistente.type='checkbox';esistente.append(confermaEsistente,document.createTextNode(' Aggiungi ruoli agli account esistenti della stessa persona.'));root.append(esistente);const direttivoLabel=inviti7Crea('label');const direttivoConferma=inviti7Crea('input');direttivoConferma.type='checkbox';direttivoLabel.append(direttivoConferma,document.createTextNode(' Aggiungi il ruolo a un account esistente della stessa persona.'));dir.prepend(direttivoLabel);direttivoConferma.onchange=()=>{confermaEsistente.checked=direttivoConferma.checked;};dir.parentElement.addEventListener('toggle',()=>{if(dir.parentElement.open)direttivoConferma.checked=confermaEsistente.checked;});
+ const status=inviti7Crea('p','','muted7');status.setAttribute('role','status');root.append(status);
  function updateSelection(){
   const selected=inviti7Dati.filter(x=>x.selezionato && !x.stato);
   selectedLabel.textContent=selected.length+' ruoli selezionati · '+new Set(selected.map(r=>inviti7Mail(r.email)).filter(Boolean)).size+' email';
@@ -1578,7 +1606,7 @@ async function apriAutista7(){
   if(!groups.size)root.append(text('p','Nessuna richiesta di pulmino per le prossime trasferte extra.'));
   $('count7').textContent=groups.size+' trasferte · '+result.length+' atleti con richiesta trasporto';
  }catch(e){if(serial!==loadSerial)return;$('count7').textContent='Errore caricamento';notify('Elenco Autista: '+e.message,'error');
-  $('table7').replaceChildren(text('p','Controlla di aver eseguito il SQL e di aver configurato il ruolo Autista in Supabase.'));
+  $('table7').replaceChildren(text('p','Elenco non disponibile. Contatta la Segreteria.'));
  }
 }
 // Il ruolo Atleta NON vede l'elenco di tutti gli atleti:
@@ -1618,7 +1646,7 @@ async function apriMioAtleta7(){
   for(const [k,l] of [['risposte_allenamenti','Conferma allenamenti'],['trasferte_extra7','Trasferte e pulmino']]){const b=text('button',l);b.type='button';b.onclick=()=>void openSection(k);card.append(b);}
  }catch(e){if(serial!==loadSerial)return;
   $('count7').textContent='Errore caricamento';
-  $('table7').replaceChildren(text('p','Impossibile caricare la scheda. Verifica la SQL, il collegamento dell’account e i permessi Supabase.'));
+  $('table7').replaceChildren(text('p','Scheda non disponibile. Contatta la Segreteria.'));
   notify('Area Atleta: '+e.message,'error');
  }
 }
@@ -2235,7 +2263,7 @@ function coachSubmit7(form,label,handler){
  form.onsubmit=async e=>{e.preventDefault();if(b.disabled)return;b.disabled=true;try{await handler();}catch(err){notify(err.message,'error');}finally{b.disabled=false;}};
 }
 function coachForm7(root,title){
- const details=document.createElement('details');details.open=true;details.append(text('summary',title));
+ const details=document.createElement('details');details.dataset.navScreen7='';details.open=false;details.append(text('summary',title));
  const f=document.createElement('form');f.className='grid7';details.append(f);root.append(details);return f;
 }
 function videoPath7(path){return String(path).split('/').map(encodeURIComponent).join('/')}
@@ -2301,7 +2329,7 @@ async function coachModule7(key,id){
    const risposte=await rest('adesioni_uscite_extra',{filter:readQuery({select:'uscita_id,atleta_id,risposta,usa_trasporto',limit:'1000'})});
    if(id!==loadSerial||section!==key)return;
    for(const u of [...records].sort((a,b)=>b.data_uscita.localeCompare(a.data_uscita))){
-    const d=document.createElement('details');d.append(text('summary',u.data_uscita+' · '+u.titolo));
+    const d=document.createElement('details');d.dataset.navScreen7='';d.append(text('summary',u.data_uscita+' · '+u.titolo));
     d.append(text('p',u.luogo||''));const by=new Map(risposte.filter(x=>x.uscita_id===u.id).map(x=>[x.atleta_id,x]));
     const tbl=document.createElement('table');tbl.className='dataTable7';const head=document.createElement('thead'),hr=document.createElement('tr');for(const h of ['Atleta','Adesione','Pulmino'])hr.append(text('th',h));head.append(hr);tbl.append(head);const body=document.createElement('tbody');
     for(const a of miei.filter(a=>a.stagione_id===u.stagione_id).sort((a,b)=>formatLabel('atleti',a).localeCompare(formatLabel('atleti',b),'it'))){
@@ -2436,7 +2464,7 @@ async function warmDisplayLookups(t){
  await Promise.all([...new Set(fk)].filter(x=>x!==t).map(async x=>{
   try{const data=await getLookup(x);displayLookups.set(x,data)}catch{ /* server may restrict relation reading */ }
  }));
- if(section===t)renderDataTable();
+ if(section===t&&!$('table7').querySelector('details[data-nav-screen7][open]'))renderDataTable();
 }
 let riepilogoUsciteGruppi7=new Map();
 
@@ -2618,7 +2646,7 @@ function renderDataTable(){
  }
    // Riepilogo sportivo degli atleti per gruppo.
   if(t==='gruppi'&&role==='segreteria'){
-    const intro=text('h3','Atleti iscritti per gruppo');
+    const intro=text('h3','Elenco gruppi');
     intro.className='gruppi7-title';box.append(intro);
     const groupList=text('ul','','atleti-app-list7');groupList.setAttribute('aria-label','Elenco gruppi modificabili');
     for(const g of [...filtered].sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'it',{numeric:true}))){
@@ -2629,12 +2657,12 @@ function renderDataTable(){
      info.append(stagione);
      const edit=text('button','Modifica gruppo','atleti-app-open7');edit.type='button';
      edit.setAttribute('aria-label','Modifica gruppo '+(g.nome||''));
-     edit.onclick=()=>void apriModificaGruppo7(g);li.append(info,edit);groupList.append(li);
+     edit.onclick=()=>void apriModificaGruppo7(g);const azioni=text('div','','actions7');azioni.style.marginTop='0';azioni.append(edit);if(canDelete(t)){const del=text('button','Elimina','cellBtn7 danger');del.type='button';del.onclick=()=>void deleteRecord(t,g);azioni.append(del);}li.append(info,azioni);groupList.append(li);
     }
     box.append(groupList);
     const nuovo=text('button','＋ Nuovo gruppo','red7');nuovo.type='button';nuovo.onclick=()=>void apriModificaGruppo7(null);box.append(nuovo);
-    const dettaglio=document.createElement('details');dettaglio.style.marginTop='16px';dettaglio.append(text('summary','Visualizza atleti e conteggi delle uscite'));box.append(dettaglio);
-     box.append(text('p','Consulta gli atleti, il trasporto stagionale e il conteggio delle uscite.','muted7'));
+    const dettaglio=document.createElement('details');dettaglio.dataset.navScreen7='';dettaglio.style.marginTop='16px';dettaglio.append(text('summary','Visualizza atleti e conteggi delle uscite'));box.append(dettaglio);
+     
     if(erroreElencoGruppi7)dettaglio.append(text('p','Elenco atleti non disponibile: '+erroreElencoGruppi7,'muted7'));
     else if(!elencoAtletiGruppi7)dettaglio.append(text('p','Caricamento elenco atleti non disponibile.','muted7'));
     else{
@@ -2642,8 +2670,8 @@ function renderDataTable(){
       const cards=document.createElement('div');cards.className='gruppi7-grid';
       for(const g of [...filtered].sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'it', {numeric:true}))){
         const membri=elencoAtletiGruppi7.filter(a=>a.gruppo_id===g.id).sort((a,b)=>(String(a.cognome||'')+' '+String(a.nome||'')).localeCompare(String(b.cognome||'')+' '+String(b.nome||''),'it'));
-        const card=document.createElement('section');card.className='gruppi7-card';
-        card.append(text('h4',String(g.nome||'Gruppo')+' · '+membri.length+' atlet'+(membri.length===1?'a':'i')));
+        const card=document.createElement('details');card.className='gruppi7-card';card.dataset.navScreen7='';card.dataset.gruppo7=String(g.id);
+        card.append(text('summary',String(g.nome||'Gruppo')+' · '+membri.length+' atlet'+(membri.length===1?'a':'i')));
         const saldoGruppo=riepilogoUsciteGruppi7.get(g.id);
         const uscite=text('div','','stats7');
         for(const [label,val] of [['Previste',g.uscite_previste],['Effettuate',saldoGruppo?.uscite_effettuate],['Residue',saldoGruppo?.uscite_residue]]){const cell=text('div','','stat7');cell.append(text('span',label),text('strong',val??'—'));uscite.append(cell);}
@@ -2668,7 +2696,7 @@ function renderDataTable(){
           }catch(e){notify(e.message,'error');}finally{salvaUscite.disabled=false;numero.disabled=false;}
         };
         gestioneUscite.append(etichetta,salvaUscite);card.append(gestioneUscite);
-        card.append(text('p','La dotazione vale per gli atleti senza un totale individuale specifico.','muted7'));
+        card.append(text('small','Dotazione predefinita per atleta.','muted7'));
         if(!saldoGruppo)card.append(text('p','Conteggio appelli non disponibile.','muted7'));
         if(!membri.length){card.append(text('p','Nessun atleta assegnato a questo gruppo.','muted7'));}
         else{
@@ -2695,8 +2723,10 @@ function renderDataTable(){
         cards.append(card);
       }
       dettaglio.append(cards);
-    }
-  }
+     }
+     if(!displayLookupsReady.has(t)){displayLookupsReady.add(t);void warmDisplayLookups(t);}
+     return;
+   }
  const tbl=document.createElement('table');tbl.className='dataTable7';const thead=document.createElement('thead'),hrow=document.createElement('tr');
  const fields=m.fields.filter(f=>!hiddenReadFields.has(f.nome));
  let shownFields=(fields.length?fields:m.fields).slice(0,9);
@@ -3578,7 +3608,7 @@ async function togliAtletaDalGruppo7(a,g,button){
   lookups.clear();displayLookups.clear();displayLookupsReady.clear();
   if(role==='segreteria'&&section==='gruppi'&&session?.user?.id===uid){
    await loadModule('gruppi');
-   const details=$('table7').querySelector('details');if(details)details.open=true;
+   const details=$('table7').querySelector('details[data-nav-screen7]');if(details)details.open=true;const group=[...$('table7').querySelectorAll('details[data-gruppo7]')].find(x=>x.dataset.gruppo7===String(g.id));if(group)group.open=true;
    notify(nome+' rimosso dal gruppo. Scheda atleta conservata.','good');
   }
  }catch(e){notify('Rimozione dal gruppo non riuscita: '+e.message,'error');}
@@ -3891,7 +3921,7 @@ async function deleteRecord(t,rec){
  try{
   const deleted=await rest(t,{method:'DELETE',filter:dbFilterFor(t,rec)});
   if(!Array.isArray(deleted)||deleted.length===0)throw Error('Nessuna riga eliminata: verifica permessi e dati.');
-  lookups.clear();displayLookups.clear();displayLookupsReady.clear();await loadModule(t);notify('Record eliminato da Supabase.','good');
+  lookups.clear();displayLookups.clear();displayLookupsReady.clear();await loadModule(t);notify('Eliminazione completata.','good');
  }catch(e){notify('Eliminazione non riuscita: '+e.message,'error')}
  finally{busy=false}
 }
@@ -3941,7 +3971,7 @@ function allenatori7ApriModulo(a=null,profiloPreselezionato=''){
  const root=$('table7');
  const form=document.createElement('form');form.id='allenatori7-form';form.className='allenatori7-form';
  form.append(allenatori7El('h3',a?'Modifica allenatore':'Nuovo allenatore'));
- form.append(allenatori7El('p','I gruppi selezionati assegnano automaticamente tutti gli atleti che vi appartengono. Non viene modificata alcuna scheda atleta.','muted7'));
+ form.append(allenatori7El('p','Seleziona gruppi e atleti assegnati.','muted7'));
  const grid=allenatori7El('div',null,'allenatori7-fields');
  const campi={};
  for(const [k,l,r,t] of [['nome','Nome',true,'text'],['cognome','Cognome',true,'text'],['telefono','Telefono',false,'tel'],['email','Email',false,'email']]){
@@ -4114,7 +4144,7 @@ function rosterPdf7(d){
  if(img&&!img.complete){img.addEventListener('load',()=>win.print(),{once:true});img.addEventListener('error',()=>win.print(),{once:true});}else win.print();
 }
 function rosterCoachCard7(a){
- const card=allenatori7El('details',null,'allenatori7-card roster-coach7');
+ const card=allenatori7El('details',null,'allenatori7-card roster-coach7');card.dataset.navScreen7='';
  const all=rosterDati7(a),sum=allenatori7El('summary',null,'roster-summary7'),left=allenatori7El('span',null,'roster-left7');left.append(allenatori7El('strong',all.nome),allenatori7El('small',all.gruppi+' · '+all.rows.length+' atleti','muted7'));sum.append(left,allenatori7El('span',a.profilo_id?'Account collegato':'Senza account','allenatori7-stato'));card.append(sum);
  const panel=allenatori7El('div',null,'roster-panel7'),bar=allenatori7El('div',null,'actions7'),label=allenatori7El('label','Stagione '),select=document.createElement('select');
  const opt=(value,name)=>{const o=document.createElement('option');o.value=value;o.textContent=name;select.append(o);};
@@ -4136,7 +4166,7 @@ function allenatori7Render(){
  const root=$('table7');root.replaceChildren();
  const bar=allenatori7El('div',null,'allenatori7-actions');
  bar.append(allenatori7Bottone('＋ Nuovo allenatore',()=>allenatori7ApriModulo(), 'primary7'));
- bar.append(allenatori7El('span','Clicca sul nome dell’allenatore per vedere ed esportare il suo elenco. Le assegnazioni di gruppo e individuali sono riunite senza duplicati.','muted7'));
+ 
  root.append(bar);
  const needle=$('search7').value.trim().toLocaleLowerCase('it');
  const tutti=allenatori7Data.allenatori;
@@ -4152,7 +4182,7 @@ function allenatori7Render(){
  const collegati=new Set(tutti.map(a=>a.profilo_id).filter(Boolean));
  const nonCollegati=allenatori7Data.profili.filter(p=>p.ruolo==='allenatore'&&!collegati.has(p.id));
  if(nonCollegati.length){
-  const info=document.createElement('details');info.className='allenatori7-importa';
+  const info=document.createElement('details');info.className='allenatori7-importa';info.dataset.navScreen7='';
   info.append(allenatori7El('summary','Account allenatore già esistenti da collegare ('+nonCollegati.length+')'));
   info.append(allenatori7El('p','Questi account e le loro vecchie assegnazioni NON vengono modificati finché non crei e salvi una scheda.','muted7'));
   for(const p of nonCollegati){
@@ -4249,7 +4279,7 @@ function autisti7Render(){
  const root=$('table7');root.replaceChildren();
  const bar=allenatori7El('div',null,'allenatori7-actions');
  bar.append(allenatori7Bottone('＋ Nuovo autista',()=>autisti7Modulo(),'primary7'));
- bar.append(allenatori7El('span','Prima salva la scheda, poi invia l’invito dalla schermata dedicata.','muted7'));
+ 
  root.append(bar);
  const query=$('search7').value.trim().toLocaleLowerCase('it');
  const shown=autisti7Dati.filter(a=>[a.nome,a.cognome,a.email,a.telefono].some(v=>String(v||'').toLocaleLowerCase('it').includes(query)));
