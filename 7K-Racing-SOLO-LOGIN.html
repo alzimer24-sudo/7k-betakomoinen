@@ -648,6 +648,15 @@ body:has(#notificheDialog7[open]) #app7{visibility:hidden}
 #app7 .sidebar7 #nav7.menuSub7{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 #app7 .sidebar7 #nav7.menuSub7 .menuEntry7{min-height:76px;text-align:center;align-items:center;justify-content:center;padding:10px 6px}
 @media(max-width:760px){#app7 .sidebar7 #nav7.menuSub7{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+#app7 .scelta-nomi7{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;grid-column:1/-1;width:100%;min-width:0}
+#app7 .scelta-nomi7 .sceltaTendina7{width:100%;max-width:100%;min-height:48px}
+#app7 .scelta-nomi-lista7{list-style:none;padding:0;margin:0}
+#app7 .scelta-nomi-lista7:empty{display:none}
+#app7 .scelta-nomi-lista7>li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid #efdee2}
+#app7 .scelta-nomi-lista7>li:nth-child(odd){background:#fce8ee}
+#app7 .scelta-nomi-lista7>li:nth-child(even){background:white}
+#app7 .scelta-nomi-lista7>li>span{min-width:0;word-break:normal;overflow-wrap:break-word}
+#app7 .scelta-nomi-lista7>li>button{margin:0;min-height:44px;width:auto;max-width:100%;padding:7px 10px;font-size:13px}
 select.sceltaTendina7{display:block;min-width:0;max-width:100%;width:100%;min-height:44px;padding:8px 26px 8px 10px;font-size:15px;line-height:1.3;border:1px solid #c9cbd0;border-radius:8px;background-color:white;color:#242126;box-sizing:border-box}
 #app7 label:has(>select.sceltaTendina7),#notificheDialog7 label:has(>select.sceltaTendina7),#loginBox7 label:has(>select.sceltaTendina7){display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:7px!important;min-width:0}
 #app7 label>select.sceltaTendina7,#notificheDialog7 label>select.sceltaTendina7{order:2}
@@ -788,6 +797,29 @@ function sceltaBooleana7(no='No',si='Sì',initial=false,existing=null){
  for(const [value,label] of [['0',no],['1',si]]){const o=document.createElement('option');o.value=value;o.textContent=label;el.append(o);}
  Object.defineProperty(el,'checked',{configurable:true,get(){return this.value==='1';},set(v){this.value=v?'1':'0';}});
  el.checked=initial;return el;
+}
+function sceltaNomi7(root,items,initial,placeholder,locked=false,onChange=()=>{}){
+ const states=new Map();
+ for(const item of items)states.set(item.id,{checked:initial.has(item.id),label:item.label});
+ const wrap=text('div','','scelta-nomi7');
+ const select=document.createElement('select');select.className='sceltaTendina7';select.setAttribute('aria-label',placeholder);select.disabled=locked;
+ const list=text('ul','','scelta-nomi-lista7');
+ wrap.append(select,list);root.append(wrap);
+ function redraw(){
+  select.replaceChildren();
+  const first=document.createElement('option');first.value='';first.textContent=placeholder;select.append(first);
+  list.replaceChildren();
+  for(const [id,state] of states){
+   if(!state.checked){const option=document.createElement('option');option.value=id;option.textContent=state.label;select.append(option);continue;}
+   const li=text('li',''),name=text('span',state.label);
+   const remove=text('button','Rimuovi');remove.type='button';remove.disabled=locked;remove.setAttribute('aria-label','Rimuovi '+state.label);
+   remove.onclick=()=>{if(locked||wrap.closest('form')?.querySelector('button[type=submit]:disabled'))return;state.checked=false;redraw();onChange();select.dispatchEvent(new Event('change',{bubbles:true}));};
+   li.append(name,remove);list.append(li);
+  }
+  select.value='';select.disabled=locked||select.options.length===1;
+ }
+ select.onchange=()=>{const state=states.get(select.value);if(locked||!state||state.checked||wrap.closest('form')?.querySelector('button[type=submit]:disabled'))return;state.checked=true;redraw();onChange();};
+ redraw();return {states,redraw};
 }
 sceltaBooleana7('No','Sì',false,$('rememberSession7'));
 function normalizeConfig(url,key){let u;try{u=new URL(url.trim())}catch{throw Error('Project URL non valido')}
@@ -3523,7 +3555,7 @@ async function schedaAtletaExtra7(area,record){
  schedaUnica7=state;
  const sport=schedaBox7('Allenatori assegnati');area.append(sport);
  const groupInfo=text('p','Caricamento allenatori del gruppo…','muted7');sport.append(groupInfo);
- const manual=text('div','','scheda-coach-grid7');sport.append(text('p','Allenatori aggiuntivi','muted7'),manual);
+ const manual=text('div','','scheda-coach-grid7');sport.append(manual);
  const box=schedaBox7('Accesso atleta');area.append(box);
  const fields=text('div','','scheda-contact-grid7');
  function field(label,type,max){const lab=text('label',label),inp=document.createElement('input');inp.type=type;inp.maxLength=max;inp.disabled=true;lab.append(inp);fields.append(lab);return inp;}
@@ -3588,9 +3620,7 @@ async function schedaAtletaExtra7(area,record){
   }
   formInputs.get('gruppo_id')?.addEventListener('change',groupRefresh);
   formInputs.get('stagione_id')?.addEventListener('change',()=>setTimeout(groupRefresh,300));
-  for(const c of coaches.sort((a,b)=>inviti7Nome(a).localeCompare(inviti7Nome(b),'it'))){
-   const lab=text('label','','scheda-consenso7'),ck=sceltaBooleana7('Non assegnato','Assegnato',state.prev.includes(c.id));state.checks.set(c.id,ck);lab.append(ck,text('span',inviti7Nome(c)));manual.append(lab);
-  }
+  state.checks=sceltaNomi7(manual,coaches.map(c=>({id:c.id,label:inviti7Nome(c)})).sort((a,b)=>a.label.localeCompare(b.label,'it')),new Set(state.prev),'Aggiungi allenatore').states;
   state.coachesReady=true;groupRefresh();
  }catch(e){groupInfo.textContent='Assegnazioni non modificabili: '+e.message;state.coachesReady=false;}
 }
@@ -4028,34 +4058,22 @@ function allenatori7ApriModulo(a=null,profiloPreselezionato=''){
  campoProfilo.append(info);grid.append(campoProfilo);form.append(grid);
  const grBox=allenatori7El('div',null,'allenatori7-gruppi');
  grBox.append(allenatori7El('h4','Assegna gruppi completi'));
- const groupChecks=new Map();
  const defaultGroups=a?allenatori7GruppiAttuali(a):new Set((allenatori7Data.legacy||[]).filter(x=>x.allenatore_id===select.value).map(x=>x.gruppo_id));
- const ordinati=[...allenatori7Data.gruppi].sort((x,y)=>allenatori7Gruppo(x).localeCompare(allenatori7Gruppo(y),'it',{numeric:true}));
- for(const g of ordinati){
-  const l=allenatori7El('label',null,'allenatori7-check');const c=sceltaBooleana7('Non assegnato','Assegnato',defaultGroups.has(g.id));
-  groupChecks.set(g.id,c);const count=allenatori7Data.atleti.filter(x=>x.gruppo_id===g.id).length;
-  const descr=allenatori7El('span',allenatori7Gruppo(g)+' · '+count+' atlet'+(count===1?'a':'i'));
-  l.append(c,descr);grBox.append(l);
- }
+ const groupPicker=sceltaNomi7(grBox,[...allenatori7Data.gruppi].map(g=>({id:g.id,label:allenatori7Gruppo(g)})).sort((a,b)=>a.label.localeCompare(b.label,'it',{numeric:true})),defaultGroups,'Aggiungi gruppo');
+ const groupChecks=groupPicker.states;
  form.append(grBox);
  const singoli=allenatori7El('div',null,'allenatori7-gruppi');
  singoli.append(allenatori7El('h4','Atleti individuali'));
- const cerca=document.createElement('input');cerca.type='search';cerca.placeholder='Cerca per nome, cognome o gruppo';cerca.style.gridColumn='1/-1';singoli.append(cerca);
- const athleteChecks=new Map(), athleteLabels=new Map();
  const preAtleti=allenatori7AtletiAttuali(a,a?.profilo_id||select.value);
- for(const x of [...allenatori7Data.atleti].sort((a,b)=>allenatori7Nome(a).localeCompare(allenatori7Nome(b),'it'))){
-  const l=allenatori7El('label',null,'allenatori7-check'),c=sceltaBooleana7('Non assegnato','Assegnato',preAtleti.has(x.id));
-  athleteChecks.set(x.id,c);athleteLabels.set(x.id,l);l.append(c,allenatori7El('span',allenatori7NomeAtleta(x)));singoli.append(l);
- }
- cerca.oninput=()=>{for(const l of athleteLabels.values())l.style.display=l.textContent.toLowerCase().includes(cerca.value.toLowerCase().trim())?'':'none';};
- singoli.append(allenatori7El('small','','muted7'));
+ const athletePicker=sceltaNomi7(singoli,[...allenatori7Data.atleti].map(x=>({id:x.id,label:allenatori7NomeAtleta(x)})).sort((a,b)=>a.label.localeCompare(b.label,'it')),preAtleti,'Aggiungi atleta');
+ const athleteChecks=athletePicker.states;
  form.append(singoli);
  function preselezionaEsistenti(){
   const presenti=new Set((allenatori7Data.legacy||[]).filter(x=>x.allenatore_id===select.value).map(x=>x.gruppo_id));
   if(!a){for(const [g,c] of groupChecks)c.checked=presenti.has(g);for(const [id,c] of athleteChecks)c.checked=allenatori7AtletiAttuali(null,select.value).has(id);}
   else if(!a.profilo_id){for(const [g,c] of groupChecks)if(presenti.has(g))c.checked=true;for(const [id,c] of athleteChecks)if(allenatori7AtletiAttuali(a,select.value).has(id))c.checked=true;}
  }
- select.onchange=preselezionaEsistenti;
+ select.onchange=()=>{preselezionaEsistenti();groupPicker.redraw();athletePicker.redraw();};
  const buttons=allenatori7El('div',null,'actions7');
  const salva=allenatori7Bottone(a?'Salva modifiche':'Salva allenatore',()=>{},'primary7');salva.type='submit';
  const annulla=allenatori7Bottone('Annulla',()=>allenatori7Pulisci());
