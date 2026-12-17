@@ -4266,7 +4266,7 @@ function rosterDati7(a,season=''){
  const d=allenatori7Data,groups=allenatori7GruppiAttuali(a),individuali=allenatori7AtletiAttuali(a);
  const gs=d.gruppi.filter(g=>groups.has(g.id)&&(!season||g.stagione_id===season));
  const nomeStagione=id=>d.stagioni.find(x=>x.id===id)?.nome||'Non indicata';
- const rows=d.atleti.filter(x=>(groups.has(x.gruppo_id)||individuali.has(x.id))&&(!season||x.stagione_id===season))
+ const rows=[...new Map(d.atleti.filter(x=>(groups.has(x.gruppo_id)||individuali.has(x.id))&&(!season||x.stagione_id===season)).map(x=>[x.id,x])).values()]
   .sort((x,y)=>String(x.cognome||'').localeCompare(String(y.cognome||''),'it')||String(x.nome||'').localeCompare(String(y.nome||''),'it'))
   .map(x=>[x.cognome||'',x.nome||'',d.gruppi.find(g=>g.id===x.gruppo_id)?.nome||'Nessun gruppo',nomeStagione(x.stagione_id),groups.has(x.gruppo_id)?(individuali.has(x.id)?'Gruppo + individuale':'Gruppo'):'Individuale']);
  const stagioni=season?nomeStagione(season):[...new Set([...gs.map(g=>nomeStagione(g.stagione_id)),...rows.map(x=>x[3])])].join(' · ')||'Tutte';
@@ -4329,21 +4329,25 @@ function rosterPdf7(d){
  for(const str of ['Allenatore: '+d.nome,'Stagione: '+d.stagioni,'Gruppi: '+d.gruppi,'Totale atleti: '+d.rows.length+' · Individuali fuori gruppo: '+d.manuali])doc.body.append(el('p',str));
  const table=el('table'),thead=el('thead'),hr=el('tr');for(const c of ['Cognome','Nome','Gruppo di appartenenza','Stagione','Assegnazione'])hr.append(el('th',c));thead.append(hr);table.append(thead);const body=el('tbody');for(const row of d.rows){const tr=el('tr');for(const c of row)tr.append(el('td',c));body.append(tr);}table.append(body);doc.body.append(table);
  if(!d.rows.length)doc.body.append(el('p','Nessun atleta assegnato.'));
- const print=el('button','Stampa / Salva come PDF');print.onclick=()=>win.print();const note=el('p','Nella finestra di stampa scegli Salva come PDF.');note.className='print-note';doc.body.append(note,print);win.focus();
- if(img&&!img.complete){img.addEventListener('load',()=>win.print(),{once:true});img.addEventListener('error',()=>win.print(),{once:true});}else win.print();
+ const print=el('button','Stampa / Salva come PDF');let printing=false;
+ print.onclick=()=>{if(printing)return;printing=true;print.disabled=true;try{win.print();}catch(e){printing=false;print.disabled=false;notify('Stampa non riuscita: '+e.message,'error');}};
+ win.addEventListener('afterprint',()=>{printing=false;print.disabled=false;});
+ const note=el('p','Premi Stampa una volta, poi scegli Salva come PDF.');note.className='print-note';doc.body.append(note,print);
+ if(img&&!img.complete){print.disabled=true;const ready=()=>{if(!printing)print.disabled=false;};img.addEventListener('load',ready,{once:true});img.addEventListener('error',ready,{once:true});if(img.complete)ready();}win.focus();
 }
 function rosterCoachCard7(a){
  const card=allenatori7El('details',null,'allenatori7-card roster-coach7');card.dataset.navScreen7='';
- const all=rosterDati7(a),sum=allenatori7El('summary',null,'roster-summary7'),left=allenatori7El('span',null,'roster-left7');left.append(allenatori7El('strong',all.nome),allenatori7El('small',all.gruppi+' · '+all.rows.length+' atleti','muted7'));sum.append(left,allenatori7El('span',a.profilo_id?'Account collegato':'Senza account','allenatori7-stato'));card.append(sum);
+ const attive=allenatori7Data.stagioni.filter(s=>s.archiviata===false),stagioneIniziale=attive.length===1?attive[0].id:'';
+ const all=rosterDati7(a,stagioneIniziale),sum=allenatori7El('summary',null,'roster-summary7'),left=allenatori7El('span',null,'roster-left7');left.append(allenatori7El('strong',all.nome),allenatori7El('small',all.gruppi+' · '+all.rows.length+' atleti','muted7'));sum.append(left,allenatori7El('span',a.profilo_id?'Account collegato':'Senza account','allenatori7-stato'));card.append(sum);
  const panel=allenatori7El('div',null,'roster-panel7'),bar=allenatori7El('div',null,'actions7'),label=allenatori7El('label','Stagione '),select=document.createElement('select');
  const opt=(value,name)=>{const o=document.createElement('option');o.value=value;o.textContent=name;select.append(o);};
- opt('','Tutte le stagioni');for(const season of allenatori7Data.stagioni)opt(season.id,season.nome||'Stagione');label.append(select);bar.append(label);panel.append(bar);
+ opt('','Tutte le stagioni');for(const season of allenatori7Data.stagioni)opt(season.id,(season.nome||'Stagione')+(season.archiviata?' · archiviata':''));select.value=stagioneIniziale;label.append(select);bar.append(label);panel.append(bar);
  const out=allenatori7El('div',null,'roster-table7');panel.append(out);
  const actions=allenatori7El('div',null,'actions7');const excel=allenatori7Bottone('Esporta Excel (.xlsx)',()=>rosterExcelDownload7(rosterDati7(a,select.value)),'primary7'),pdf=allenatori7Bottone('Stampa / PDF',()=>rosterPdf7(rosterDati7(a,select.value)));actions.append(excel,pdf);panel.append(actions);
  const modify=allenatori7El('div',null,'actions7');modify.append(allenatori7Bottone('Modifica scheda e accesso',()=>allenatori7ApriModulo(a)),allenatori7Bottone('Elimina scheda',()=>void allenatori7Elimina(a),'allenatori7-danger'));panel.append(modify);
  if(!rosterCompleto7()){excel.disabled=pdf.disabled=true;panel.append(allenatori7El('p','Elenco potenzialmente incompleto: esportazione bloccata.','muted7'));}
  function refresh(){
-  const d=rosterDati7(a,select.value);out.replaceChildren(allenatori7El('p',d.rows.length+' atleti · '+d.manuali+' individuali fuori gruppo','muted7'));
+  const d=rosterDati7(a,select.value);out.replaceChildren(allenatori7El('p',d.rows.length+' atleti · '+d.manuali+' individuali fuori gruppo','muted7'));left.lastElementChild.textContent=d.gruppi+' · '+d.rows.length+' atleti';if(!select.value)out.append(allenatori7El('p','Tutte le stagioni: lo stesso atleta può comparire in stagioni diverse.','muted7'));
   if(!d.rows.length){out.append(allenatori7El('p','Nessun atleta assegnato.','muted7'));return;}
   const table=document.createElement('table'),thead=document.createElement('thead'),hr=document.createElement('tr');for(const h of ['Cognome','Nome','Gruppo','Stagione','Assegnazione'])hr.append(allenatori7El('th',h));thead.append(hr);table.append(thead);const tb=document.createElement('tbody');for(const row of d.rows){const tr=document.createElement('tr');for(const c of row)tr.append(allenatori7El('td',c));tb.append(tr);}table.append(tb);out.append(table);
  }
