@@ -622,7 +622,13 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 @media(max-width:760px){#app7 .sidebar7 #nav7.menuSemplice7{grid-template-columns:repeat(2,minmax(0,1fr))}#app7 .sidebar7 #nav7 .menuTile7{min-height:74px;font-size:14px}}
 </style><style id="navigazione-unica-7k">
 body:has(#notificheDialog7[open]) #app7{visibility:hidden}
-#app7 #moduleHelp7,#app7 #moduleGroup7,.statusStrip7,#app7 .sidebar7>strong,#app7 #user7{display:none!important}
+#app7 #moduleHelp7,#app7 #moduleGroup7,.statusStrip7,#app7 .sidebar7>strong,#app7 #user7,#app7 #role7,.appShell7>footer{display:none!important}
+#app7 :is(p,small,span):empty,#notificheDialog7 :is(p,small):empty,#loginBox7 p:empty{display:none!important}
+body:has(#app7.nav-content7:not(.hide7)) .appShell7>.safety7{display:none!important}
+#app7 #nav7 .menuCategoryTitle7{padding:4px 3px}
+#app7 #search7{font-size:16px}
+#app7 #listTools7:has(>label[style*="display: none"]) #count7{font-size:12px}
+#app7 #moduleBox7 h2{margin-bottom:4px}
 #app7.nav-content7 #app7Header7{display:none!important}
 #app7.nav-content7 #navBackGlobal7{position:sticky;top:0;z-index:20}
 #app7 .sidebar7 #nav7.menuSub7{grid-template-columns:1fr!important}
@@ -678,13 +684,13 @@ body:has(#notificheDialog7[open]) #app7{visibility:hidden}
 <main class="appShell7">
  <div id="alert7" role="status" aria-live="polite" class="notice7 hide7"></div>
  <div class="panel7 safety7"><strong>Beta:</strong> le modifiche agiscono sui dati reali.</div>
- <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><div><label for="password7">Password</label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="password" id="password7" required autocomplete="current-password" style="flex:1;min-width:0"><button type="button" id="passwordToggle7" aria-controls="password7" aria-label="Mostra password" style="flex:none;min-height:47px;white-space:nowrap">👁 Mostra</button></div></div><label style="display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600"><input type="checkbox" id="rememberSession7" style="width:20px;min-height:20px;height:20px;flex:none;margin:0"> Rimani collegato su questo dispositivo</label><small class="muted7">Attivalo solo su un dispositivo personale.</small><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p><a href="reset-password.html">Primo accesso / Password dimenticata?</a></p><p class="muted7">Primo accesso: usa il link ricevuto via email.</p></section>
- <section id="app7" class="hide7"><div class="panel7" id="app7Header7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Area di lavoro <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="notificheCampana7" aria-label="Notifiche">🔔 Notifiche</button><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
+ <section id="loginBox7" class="panel7"><h2>Accedi a 7K Racing</h2><form id="loginForm7" class="formgrid7"><label>Email<input type="email" id="email7" required autocomplete="username"></label><div><label for="password7">Password</label><div style="display:flex;align-items:center;gap:8px;margin-top:8px"><input type="password" id="password7" required autocomplete="current-password" style="flex:1;min-width:0"><button type="button" id="passwordToggle7" aria-controls="password7" aria-label="Mostra password" style="flex:none;min-height:47px;white-space:nowrap">👁 Mostra</button></div></div><label style="display:flex;flex-direction:row;align-items:center;gap:10px;font-weight:600"><input type="checkbox" id="rememberSession7" style="width:20px;min-height:20px;height:20px;flex:none;margin:0"> Rimani collegato</label><small class="muted7">Solo su dispositivi personali.</small><div class="actions7"><button type="submit" id="loginBtn7" class="red7">Accedi</button></div></form><p><a href="reset-password.html">Password dimenticata / Primo accesso</a></p><p class="muted7"></p></section>
+ <section id="app7" class="hide7"><div class="panel7" id="app7Header7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="role7">—</div><label id="rolePickerWrap7" class="hide7" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">Ruolo <select id="rolePicker7" aria-label="Cambia ruolo"></select></label><h1 style="margin:5px 0">Dashboard 7K Racing</h1><div class="muted7" id="user7"></div></div><div class="actions7"><button type="button" id="notificheCampana7" aria-label="Notifiche">🔔 Notifiche</button><button type="button" id="refresh7">Aggiorna</button><button type="button" id="logout7">Esci</button></div></div></div>
  <button type="button" id="navBackGlobal7">← Indietro</button><div class="layout7"><nav class="sidebar7" aria-label="Menu del gestionale" style="display:block!important;width:100%;"><strong style="padding:8px;display:block">Menu</strong><div id="nav7" class="navInner7" style="display:grid!important;"></div></nav><div id="workspace7" style="min-width:0">
  <section id="dashboard7" class="panel7"><h2>Riepilogo</h2><div class="stack7" id="stats7"></div></section>
  <section id="moduleBox7" class="panel7 hide7"><div class="actions7" style="justify-content:space-between"><div><div class="role7" id="moduleGroup7"></div><h2 id="moduleName7"></h2></div><button type="button" id="reloadModule7">Aggiorna</button><button type="button" id="atletiMenuBack7" class="hide7">← Torna al menu principale</button><button type="button" id="atletaBack7" class="hide7">← Indietro</button></div><p id="moduleHelp7" class="muted7"></p>
  <details id="createDetails7" class="hide7"><summary>+ Nuovo inserimento</summary><form id="recordForm7"><div id="fieldGrid7" class="formgrid7"></div><div class="actions7"><button type="submit" class="red7" id="saveRecord7">Salva</button><button type="button" id="cancelForm7">Annulla</button></div></form></details>
- <div id="listTools7" class="actions7" style="justify-content:space-between"><label style="font-size:13px">Cerca <input type="search" class="search7" id="search7" placeholder="Cerca..." autocomplete="off"></label><small id="count7" class="muted7"></small></div><div class="tableWrap7" id="table7"></div><p id="limitNotice7" class="muted7"></p></section>
+ <div id="listTools7" class="actions7" style="justify-content:space-between"><label style="font-size:13px"><input type="search" class="search7" id="search7" aria-label="Cerca" placeholder="Cerca" autocomplete="off"></label><small id="count7" class="muted7"></small></div><div class="tableWrap7" id="table7"></div><p id="limitNotice7" class="muted7"></p></section>
  </div></div></section>
  <footer style="padding:18px;text-align:center;color:#646a74;font-size:12px">7K Racing · S.C. 7 KOMOINEN</footer>
 </main>
@@ -1302,7 +1308,7 @@ async function apriAppello(){
  const individuali=new Set(aa.filter(x=>x.allenatore_id===session.user.id).map(x=>x.atleta_id));
  const gruppiIndividuali=new Set(ath.filter(x=>individuali.has(x.id)).map(x=>x.gruppo_id));
  const eventi=al.filter(x=>gids.has(x.gruppo_id)||gruppiIndividuali.has(x.gruppo_id)).sort((a,b)=>(b.data+b.ora).localeCompare(a.data+a.ora));
- if(!eventi.length){$('count7').textContent='Nessun allenamento assegnato';root.append(text('p','Chiedi alla Segreteria di assegnare i gruppi oppure inserisci un allenamento.'));return;}
+ if(!eventi.length){$('count7').textContent='Nessun allenamento assegnato';return;}
  root.classList.remove('appello-aperto7');const sceltaArea=text('div','','appello-scelta7');root.append(sceltaArea);const scelta=coachInput7(sceltaArea,'Allenamento','select');for(const a of eventi)coachOption7(scelta,a.id,formatLabel('allenamenti',a)+' · '+(gr.find(x=>x.id===a.gruppo_id)?.nome||'Gruppo'));
  const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const ultimo=eventi.find(a=>a.data<=oggi);if(ultimo)scelta.value=ultimo.id;
  const list=text('div','','appello-elenco7');root.append(list);let seq=0;const apri=text('button','Apri appello','red7');apri.type='button';sceltaArea.append(apri);root._appelloBack7=()=>{if(scelta.disabled)return;if(!confirm('Tornare alla scelta dell’allenamento?'))return;seq++;root.classList.remove('appello-aperto7');list.replaceChildren();scelta.focus();};
@@ -1321,7 +1327,7 @@ async function apriAppello(){
  function update(){stats.textContent='Presenti: '+flags.filter(x=>x.flag.checked).length+' / '+flags.length+' · Adesioni: '+roster.filter(x=>by.get(x.id)?.risposta==='partecipo').length;}
  table.append(body);list.append(stats,table);update();$('count7').textContent=roster.length+' atleti del gruppo';
  const save=text('button','Conferma appello e aggiorna uscite');save.type='button';save.disabled=!flags.length||a.data>oggi;
- if(a.data>oggi)list.append(text('p','Potrai registrare le presenze il giorno dell’allenamento.','muted7'));
+ if(a.data>oggi)list.append(text('p','Appello disponibile dal giorno dell’allenamento.','muted7'));
  save.onclick=async()=>{
  const presenti=flags.filter(x=>x.flag.checked).length;if(!confirm('Confermi '+presenti+' presenti su '+flags.length+'? Le uscite allenamento si aggiornano automaticamente.'))return;
  save.disabled=true;scelta.disabled=true;flags.forEach(x=>x.flag.disabled=true);
@@ -1347,7 +1353,7 @@ async function apriAppello(){
 async function invitiAtleti7DisegnaInviti(root,serial){
  const panel=inviti7Crea('section',null,'atleta7-inviti-panel');
  panel.append(inviti7Crea('h3','🎿 Inviti personali atleti'));
- panel.append(inviti7Crea('p','Compaiono solo gli atleti spuntati nella sezione Atleti. Per i minorenni è necessaria l’autorizzazione del genitore o tutore. L’email non parte finché non confermi qui l’invio.','muted7'));
+ panel.append(inviti7Crea('p','Per i minorenni serve il consenso del genitore o tutore.','muted7'));
  const msg=inviti7Crea('p','Caricamento atleti selezionati…','muted7');msg.setAttribute('role','status');panel.append(msg);
  root.append(panel);
  const valido=()=>role==='segreteria'&&section==='invita_utenti7'&&serial===loadSerial&&panel.isConnected;
@@ -1355,7 +1361,7 @@ async function invitiAtleti7DisegnaInviti(root,serial){
   const coda=await rest('atleti_inviti_pendenti_7k',{filter:readQuery({select:'atleta_id',limit:'1000',order:'creato_il.asc'})});
   if(!valido())return;
   if(coda.length>=1000){msg.textContent='Troppi atleti in lista (limite 1000). Verifica gli inviti prima di procedere.';return;}
-  if(!coda.length){msg.textContent='Nessun atleta selezionato. Vai in Atleti e spunta il nome degli atleti da invitare.';return;}
+  if(!coda.length){msg.textContent='Nessun atleta selezionato.';return;}
   const ids=[...new Set(coda.map(c=>c.atleta_id))],atleti=[];
   for(let i=0;i<ids.length;i+=35){
    const elenco=await rest('atleti',{filter:readQuery({select:'id,nome,cognome',id:'in.('+ids.slice(i,i+35).join(',')+')',limit:'35'})});
@@ -1375,7 +1381,7 @@ async function invitiAtleti7DisegnaInviti(root,serial){
    email.setAttribute('aria-label','Email personale per '+nome);label.append(email);card.append(label);
    const authLabel=inviti7Crea('label',null,'atleta7-inviti-confirm');
    const check=inviti7Crea('input');check.type='checkbox';
-   authLabel.append(check,inviti7Crea('span','Confermo che la Segreteria è autorizzata all’invito e, se minorenne, che è stata acquisita l’autorizzazione del genitore o tutore.'));
+   authLabel.append(check,inviti7Crea('span','Confermo l’autorizzazione all’invito e, per i minorenni, il consenso del genitore o tutore.'));
    card.append(authLabel);
    const actions=inviti7Crea('div',null,'actions7 atleta7-inviti-actions');
    const send=inviti7Crea('button','✉ Invia invito atleta','red7');send.type='button';send.disabled=true;
@@ -1414,7 +1420,7 @@ async function invitiAtleti7DisegnaInviti(root,serial){
      const responseText=await risposta.text();let corpo={};try{corpo=JSON.parse(responseText)}catch{corpo={message:responseText}}
      if(!risposta.ok||corpo?.success!==true)throw Error(String(corpo?.errore||corpo?.error||corpo?.message||'HTTP '+risposta.status).slice(0,250));
      done=true;
-     stato.textContent='Invito accettato da Supabase. Verifica la consegna dell’email.';
+     stato.textContent='Invito accettato. Verifica l’email.';
      try{
       const deleted=await rest('atleti_inviti_pendenti_7k',{method:'DELETE',filter:readQuery({atleta_id:'eq.'+id,select:'atleta_id'})});
       if(!Array.isArray(deleted)||deleted.length!==1)throw Error('Rimozione non confermata');
@@ -1468,7 +1474,7 @@ function inviti7Disegna(problemi=[]){
  if(section!=='invita_utenti7')return;
  const root=$('table7');root.replaceChildren();
  if(problemi.length){const warn=inviti7Crea('div','Alcune anagrafiche non sono disponibili: '+problemi.join(' | '),'inviti7-attenzione');root.append(warn);}
- const nota=inviti7Crea('p','Per più ruoli, seleziona le schede della stessa persona con la stessa email.','muted7');
+ const nota=inviti7Crea('p','Più ruoli: stessa persona, stessa email.','muted7');
  root.append(nota);
  const dir=coachForm7(root,'＋ Invita membro del direttivo');
  const dn=coachInput7(dir,'Nome','text'),dc=coachInput7(dir,'Cognome','text'),de=coachInput7(dir,'Email personale','email');
@@ -1517,7 +1523,7 @@ function inviti7Disegna(problemi=[]){
    tr.append(inviti7Crea('td',desc));tbody.append(tr);
   }
   if(!vis.length){const row=inviti7Crea('tr');const cell=inviti7Crea('td','Nessun nominativo trovato.');cell.colSpan=6;row.append(cell);tbody.append(row);}
-  $('count7').textContent=vis.length+' nominativi visualizzati su '+inviti7Dati.length;
+  $('count7').textContent=vis.length+' / '+inviti7Dati.length;
   updateSelection();
  }
  ricerca.oninput=renderRows;filtro.onchange=renderRows;
@@ -1749,7 +1755,7 @@ async function aggiornaContatoriSegreteria7(){
 const CONTATORI_SEGRETERIA7=[['allenamenti_confermati','Adesioni allenamenti'],['allenamenti_disdette','Disdette allenamenti'],['trasferte_confermate','Adesioni trasferte'],['trasferte_disdette','Disdette trasferte'],['richieste_pulmino','Richieste pulmino'],['prenotazioni_attesa','Prenotazioni in attesa']];
 function creaContatoriSegreteria7(root){
  const card=text('section','','scheda-riepilogo7');card.id='contatoriSegreteria7';
- card.append(text('h3','Situazione adesioni e trasporti'),text('p','Eventi da oggi · stagioni attive','muted7'));
+ card.append(text('h3','Adesioni e trasporti'),text('p','Da oggi · stagioni attive','muted7'));
  const grid=text('div','','stats7');
  for(const [key,label] of CONTATORI_SEGRETERIA7){const item=text('div','','stat7'),val=text('strong','—');val.dataset.contatore=key;item.append(text('span',label),val);grid.append(item);}
  card.append(grid,text('small','Caricamento…','contatoriStato7 muted7'));root.append(card);void aggiornaContatoriSegreteria7();
@@ -1757,10 +1763,10 @@ function creaContatoriSegreteria7(root){
 async function loadDashboard(){
  const root=$('stats7');root.replaceChildren();
  if(role==='segreteria')creaContatoriSegreteria7(root);
- if(role==='direttivo'){const c=text('section','','scheda-riepilogo7');c.append(text('h3','Direttivo – Sola lettura'),text('p','Consulta anagrafiche, allenamenti, presenze, trasferte. Non puoi modificare i dati o invitare utenti.'));root.append(c);}
+ if(role==='direttivo'){const c=text('section','','scheda-riepilogo7');c.append(text('h3','Direttivo – Sola lettura'),text('p',''));root.append(c);}
  if(role==='allenatore'){
   const card=text('section','','scheda-riepilogo7');
-  card.append(text('h3','Area Allenatore'),text('p','Gestisci gli allenamenti e consulta le adesioni dei tuoi atleti.','muted7'));
+  card.append(text('h3','Area Allenatore'),text('p','','muted7'));
   const azioni=text('div','','actions7');
   for(const [key,label] of [['allenamenti','📅 Inserisci allenamento'],['appello7','☑️ Adesioni e fai appello'],['atleti','👥 I miei atleti'],['uscite','🏔️ Trasferte'],['comunicazioni','🔔 Comunicazioni'],['materiali','🎥 Tecnica e video']]){
    const b=text('button',label);b.type='button';b.onclick=()=>void openSection(key);azioni.append(b);
@@ -1774,7 +1780,7 @@ async function loadDashboard(){
    const individuali=new Set(aa.filter(x=>x.allenatore_id===session.user.id).map(x=>x.atleta_id));
    const miei=at.filter(x=>ids.has(x.gruppo_id)||individuali.has(x.id));
    riepilogo.replaceChildren(text('strong',ids.size+' gruppi · '+miei.length+' atleti'));
-   if(!ids.size&&!individuali.size)riepilogo.append(text('p','Nessuna assegnazione: chiedi alla Segreteria di collegare il tuo account ai gruppi o agli atleti.'));
+   if(!ids.size&&!individuali.size)riepilogo.append(text('p','Nessuna assegnazione. Contatta la Segreteria.'));
    const oggi=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome'}).format(new Date());
    const prossimi=al.filter(x=>(ids.has(x.gruppo_id)||miei.some(m=>m.gruppo_id===x.gruppo_id))&&x.data>=oggi).sort((a,b)=>(a.data+a.ora).localeCompare(b.data+b.ora));
    riepilogo.append(text('p',prossimi.length?'Prossimo allenamento: '+formatLabel('allenamenti',prossimi[0]):'Nessun prossimo allenamento assegnato.'));
@@ -2293,7 +2299,7 @@ async function coachModule7(key,id){
   const active=new Set(seasons.filter(x=>!x.archiviata).map(x=>x.id));
   const own=groups.filter(g=>gids.has(g.id)&&active.has(g.stagione_id));
   const seasonIds=new Set(own.map(g=>g.stagione_id));
-  if(!own.length)root.append(text('p','Per inserire nuovi contenuti serve almeno un gruppo attivo assegnato dalla Segreteria.'));
+  if(!own.length)root.append(text('p','Nessun gruppo attivo assegnato.'));
   if(own.length&&key==='uscite'){
    const f=coachForm7(root,'＋ Nuova trasferta');
    const st=coachInput7(f,'Stagione','select');for(const z of seasons.filter(z=>seasonIds.has(z.id)))coachOption7(st,z.id,z.nome);
@@ -2345,8 +2351,8 @@ async function coachModule7(key,id){
     list.append(card);
    }
   }
-  $('count7').textContent=records.length+' record';
-  if(!records.length)list.append(text('p','Nessun contenuto disponibile.'));
+  $('count7').textContent=records.length+' risultati';
+  if(!records.length)list.append(text('p','Nessun contenuto.'));
  }catch(e){if(id!==loadSerial)return;$('count7').textContent='Errore caricamento';notify(e.message,'error');}
 }
 async function loadModule(key){
@@ -2605,7 +2611,7 @@ function ruoliAccount7(box,filtered){
    const selected=new Map(),grid=text('div','','scheda-coach-grid7');
    const label=text('label','Ruolo principale'),main=document.createElement('select');label.append(main);
    function refresh(){const old=main.value||p.ruolo;main.replaceChildren();for(const [v,c] of selected)if(c.checked){const opt=document.createElement('option');opt.value=v;opt.textContent=ROLES[v]||v;main.append(opt);}if([...main.options].some(o=>o.value===old))main.value=old;}
-   for(const v of choices){const l=text('label','','scheda-consenso7'),c=document.createElement('input');c.type='checkbox';c.checked=p.ruoli.includes(v);c.disabled=p.ruolo==='atleta';c.onchange=refresh;selected.set(v,c);l.append(c,text('span',ROLES[v]||v));grid.append(l);}refresh();form.append(grid,label,text('p','I ruoli legati a schede esistenti sono protetti. Per aggiungere un ruolo con nuova scheda usa Nuovo account / collega ruolo.','muted7'));
+   for(const v of choices){const l=text('label','','scheda-consenso7'),c=document.createElement('input');c.type='checkbox';c.checked=p.ruoli.includes(v);c.disabled=p.ruolo==='atleta';c.onchange=refresh;selected.set(v,c);l.append(c,text('span',ROLES[v]||v));grid.append(l);}refresh();form.append(grid,label,text('p','Per aggiungere un ruolo: Nuovo account.','muted7'));
    const save=text('button','Salva modifiche','red7');save.type='submit';const cancel=text('button','Annulla');cancel.type='button';cancel.onclick=()=>form.remove();form.append(save,cancel);
    form.onsubmit=async e=>{e.preventDefault();if(!valid()||!main.value||!confirm('Confermi la modifica dei ruoli e del profilo di '+p.email+'?'))return;save.disabled=true;try{await accountReq7({action:'update',id:p.id,nome:nome.value,cognome:cognome.value,ruolo:main.value,ruoli:[...selected].filter(([v,c])=>c.checked).map(([v])=>v),ruolo_precedente:p.ruolo,ruoli_precedenti:p.ruoli});accountList7=null;notify('Account aggiornato.','good');await loadModule('profili');}catch(e){notify(e.message,'error');}finally{save.disabled=false;}};
    panel.prepend(form);form.scrollIntoView({block:'start'});
@@ -2696,7 +2702,7 @@ function renderDataTable(){
           }catch(e){notify(e.message,'error');}finally{salvaUscite.disabled=false;numero.disabled=false;}
         };
         gestioneUscite.append(etichetta,salvaUscite);card.append(gestioneUscite);
-        card.append(text('small','Dotazione predefinita per atleta.','muted7'));
+        card.append(text('small','','muted7'));
         if(!saldoGruppo)card.append(text('p','Conteggio appelli non disponibile.','muted7'));
         if(!membri.length){card.append(text('p','Nessun atleta assegnato a questo gruppo.','muted7'));}
         else{
@@ -3338,7 +3344,7 @@ async function mostraCreditiAtleta7(area,atleta){
  panel.append(text('h3','🎿 Uscite utilizzate e crediti residui'));
  const corpo=document.createElement('div');panel.append(corpo);area.append(panel);
  if(!atleta?.id){
-  corpo.append(text('p','Salva prima la scheda dell’atleta per vedere il riepilogo uscite.','muted7'));
+  corpo.append(text('p','Salva prima la scheda.','muted7'));
   return;
  }
  const aggiungiContatori=(valori)=>{
@@ -3355,7 +3361,7 @@ async function mostraCreditiAtleta7(area,atleta){
   const sezioni=[];
   try{
    if(!atleta.gruppo_id){
-    sezioni.push(text('p','L’atleta non è ancora assegnato a un gruppo.','muted7'));
+    sezioni.push(text('p','Nessun gruppo assegnato.','muted7'));
    }else{
     // Un gruppo 20 USCITE, 35 USCITE, ecc. indica le uscite comprese nel corso.
     const gruppoRighe=await rest('gruppi',{filter:readQuery({select:'id,nome,uscite_previste',id:'eq.'+atleta.gruppo_id,limit:'1'})});
@@ -3363,7 +3369,7 @@ async function mostraCreditiAtleta7(area,atleta){
     const match=/^\s*(\d+)\s+USCITE\b/i.exec(gruppo?.nome||'');
     const dotazione=gruppo?.uscite_previste;
     if(dotazione==null&&!match){
-     sezioni.push(text('p','Numero di uscite non ancora impostato nel gruppo.','muted7'));
+     sezioni.push(text('p','Dotazione non impostata.','muted7'));
     }else{
      const previste=Number(dotazione??match[1]);
      if(!Number.isSafeInteger(previste)||previste<0)throw Error('Numero di uscite del gruppo non valido.');
@@ -3386,7 +3392,7 @@ async function mostraCreditiAtleta7(area,atleta){
       [utilizzate,'Uscite utilizzate'],
       [residue,'Uscite residue']
      ]});
-     sezioni.push(text('small','Calcolo dal gruppo «'+gruppo.nome+'» e dalle presenze confermate negli allenamenti del gruppo. Non crea addebiti né pacchetti.'));
+     sezioni.push(text('small','Gruppo: '+gruppo.nome));
      if(residue<0)sezioni.push(text('p','Attenzione: uscite utilizzate superiori a quelle previste.','atleta7-warning'));
     }
    }
@@ -3416,7 +3422,7 @@ async function mostraCreditiAtleta7(area,atleta){
    if(elemento?.tipo==='contatori')aggiungiContatori(elemento.dati);
    else corpo.append(elemento);
   }
-   corpo.append(text('small','Conteggi sportivi del gruppo e delle presenze. Le eventuali uscite aggiuntive sono mostrate separatamente.'));
+   corpo.append(text('small',''));
   const aggiornaBtn=text('button','↻ Aggiorna conteggi');aggiornaBtn.type='button';aggiornaBtn.style.marginTop='10px';
   aggiornaBtn.onclick=()=>void aggiorna();corpo.append(aggiornaBtn);
  }
@@ -3444,9 +3450,9 @@ async function schedaInvito7(tipo,id,email,autorizzazione=false){
  return data;
 }
 function schedaParentAccess7(area,record){
- const box=schedaBox7('Accessi dei genitori / tutori');area.append(box);
+ const box=schedaBox7('Accessi genitori');area.append(box);
  const sels=[formInputs.get('genitore_scheda_1'),formInputs.get('genitore_scheda_2')];
- if(!record?.id){box.append(text('p','Salva la nuova scheda, poi potrai invitare entrambi i genitori da qui.','muted7'));return;}
+ if(!record?.id){box.append(text('p','Salva prima la scheda.','muted7'));return;}
  const ids=JSON.parse(sels[0]?.dataset.precedenti||'[]');
  for(let i=0;i<2;i++){
   const line=text('div','','scheda-accesso7');const info=text('p','');const btn=schedaButton7('Invia invito genitore '+(i+1),()=>{});line.append(info,btn);box.append(line);
@@ -3486,12 +3492,12 @@ async function schedaAtletaExtra7(area,record){
  schedaUnica7=state;
  const sport=schedaBox7('Allenatori assegnati');area.append(sport);
  const groupInfo=text('p','Caricamento allenatori del gruppo…','muted7');sport.append(groupInfo);
- const manual=text('div','','scheda-coach-grid7');sport.append(text('p','Aggiungi singoli allenatori anche di altri gruppi. Le assegnazioni del gruppo restano indipendenti.','muted7'),manual);
- const box=schedaBox7('Recapiti e accesso personale atleta');area.append(box);
+ const manual=text('div','','scheda-coach-grid7');sport.append(text('p','Allenatori aggiuntivi','muted7'),manual);
+ const box=schedaBox7('Accesso atleta');area.append(box);
  const fields=text('div','','scheda-contact-grid7');
  function field(label,type,max){const lab=text('label',label),inp=document.createElement('input');inp.type=type;inp.maxLength=max;inp.disabled=true;lab.append(inp);fields.append(lab);return inp;}
  state.phone=field('Cellulare personale','tel',40);state.email=field('Email personale','email',254);box.append(fields);
- const note=text('p','Recapiti visibili alla Segreteria. Salva prima di inviare un invito.','muted7');box.append(note);
+ const note=text('p','Salva prima di invitare.','muted7');box.append(note);
  const consent=text('label','','scheda-consenso7');const check=document.createElement('input');check.type='checkbox';consent.append(check,text('span','Confermo di essere autorizzato; per un minorenne ho acquisito il consenso del genitore o tutore.'));box.append(consent);
  const btn=schedaButton7('Invia invito personale atleta',()=>{});btn.disabled=true;box.append(btn);
  if(APP_ID_7K==='segreteria'&&record?.id&&!invitiAtleti7Errore){
@@ -3499,7 +3505,7 @@ async function schedaAtletaExtra7(area,record){
   flag.type='checkbox';flag.checked=invitiAtleti7InAttesa.has(record.id);
   flag.addEventListener('input',e=>e.stopPropagation());
   flag.addEventListener('change',e=>{e.stopPropagation();void invitiAtleti7Segna(record,flag);});
-  pending.append(flag,text('span','Seleziona per invito personale successivo'));box.append(pending);
+  pending.append(flag,text('span','Seleziona per invito'));box.append(pending);
  }
  let linked=false,locked=false;
  const valid=()=>schedaUnica7===state&&sport.isConnected&&section==='atleti'&&role==='segreteria';
@@ -3527,7 +3533,7 @@ async function schedaAtletaExtra7(area,record){
   state.originalPhone=c?.telefono||'';state.originalEmail=inviti7Mail(c?.email);
   state.phone.value=state.originalPhone;state.email.value=state.originalEmail;state.phone.disabled=state.email.disabled=false;state.contactsReady=true;
   if(record?.id){const status=await rawReq('/rest/v1/rpc/settek_stato_accesso_atleta',{method:'POST',body:{p_atleta_id:record.id}});if(typeof status!=='boolean')throw Error('Stato account non disponibile.');linked=status;}
-  note.textContent=linked?'Account personale già collegato. Modificare i recapiti non cambia l’email di login.':'Nessun invito automatico. Salva i recapiti, poi conferma l’autorizzazione.';
+  note.textContent=linked?'Account collegato. Email di accesso invariata.':'Salva prima di invitare.';
   refreshButton();
  }catch(e){state.contactsReady=false;state.phone.disabled=state.email.disabled=true;btn.disabled=true;note.textContent='Recapiti o stato account non disponibili: '+e.message;}
  try{
@@ -3575,7 +3581,7 @@ async function schedaExtraSave7(id,s){
 }
 function schedaCoachInvite7(form,a,campi,select){
  const box=text('section','','scheda-unica7');box.append(text('h3','Accesso personale allenatore'));
- if(!a?.id){box.append(text('p','Salva prima la scheda allenatore, poi riaprila per inviare l’invito.','muted7'));form.append(box);return;}
+ if(!a?.id){box.append(text('p','Salva prima la scheda.','muted7'));form.append(box);return;}
  const status=text('p',a.profilo_id?'Account già collegato':'Invito non inviato da questa schermata.','muted7');
  const button=schedaButton7('Invia invito via email',()=>{});let working=false,linked=!!a.profilo_id;
  const update=()=>{button.disabled=working||linked||!!select.value||!inviti7EmailValida(inviti7Mail(a.email))||inviti7Mail(campi.email.value)!==inviti7Mail(a.email)||campi.nome.value.trim()!==String(a.nome||'').trim()||campi.cognome.value.trim()!==String(a.cognome||'').trim();};
@@ -3587,11 +3593,11 @@ function schedaCoachInvite7(form,a,campi,select){
   try{
    const f=(await rest('anagrafica_allenatori',{filter:readQuery({select:'id,nome,cognome,email,profilo_id',id:'eq.'+a.id})}))[0];
    if(!f||f.profilo_id||inviti7Mail(f.email)!==inviti7Mail(a.email)||f.nome!==a.nome||f.cognome!==a.cognome)throw Error('Scheda cambiata: ricaricare.');
-   await schedaInvito7('allenatore',a.id,a.email);linked=true;status.textContent='Account collegato. Invito accettato da Supabase.';notify(status.textContent,'good');
+   await schedaInvito7('allenatore',a.id,a.email);linked=true;status.textContent='Account collegato. Invito accettato.';notify(status.textContent,'good');
   }catch(e){status.textContent='Invito non confermato: '+e.message;notify(status.textContent,'error');}
   finally{working=false;update();}
  };
- box.append(status,text('small','Salva prima le modifiche a nominativo o email. Nessun invio automatico.','muted7'),button);form.append(box);update();
+ box.append(status,text('small','Salva prima di invitare.','muted7'),button);form.append(box);update();
 }
 
 async function togliAtletaDalGruppo7(a,g,button){
@@ -3653,10 +3659,10 @@ async function buildForm(t,record){
  }
  if(t==='gruppi'&&role==='segreteria'){
   const stagione=formInputs.get('stagione_id');
-  if(record?.id&&stagione){stagione.disabled=true;stagione.closest('label').append(text('small','La stagione di un gruppo esistente resta invariata per proteggere i collegamenti.','muted7'));}
+  if(record?.id&&stagione){stagione.disabled=true;stagione.closest('label').append(text('small','Stagione non modificabile.','muted7'));}
   const nome=formInputs.get('nome');if(nome)nome.required=true;
   const titolo=text('h3',record?.id?'Modifica gruppo · '+record.nome:'Nuovo gruppo','wide7');area.prepend(titolo);
-  area.append(text('p','Puoi modificare nome e numero di uscite previste. I collegamenti esistenti non vengono cancellati.','wide7 muted7'));
+  area.append(text('p','','wide7 muted7'));
  }
  // Una sola scheda per la Segreteria: il certificato resta nella tabella riservata.
  if(t==='atleti'&&role==='segreteria'){
@@ -3667,7 +3673,7 @@ async function buildForm(t,record){
   scadenza.name='scadenza_certificato_medico';
   scadenza.id='field7_scadenza_certificato_medico';
   etichetta.append(scadenza);
-  etichetta.append(text('small','Facoltativo. La data viene salvata separatamente nei Certificati medici.','muted7'));
+  etichetta.append(text('small','Facoltativo','muted7'));
   area.append(etichetta);
   formInputs.set('scadenza_certificato_medico',scadenza);
   if(record?.id){
@@ -3721,12 +3727,12 @@ async function buildForm(t,record){
    formInputs.set('genitore_scheda_'+i,scelta);
    selezioni.push(scelta);
   }
-  const notaGenitori=text('small','Seleziona un genitore già registrato (anche per fratelli) oppure registralo direttamente. L’invito all’accesso resta separato.','muted7');
+  const notaGenitori=text('small','','muted7');
   notaGenitori.classList.add('wide7');area.append(notaGenitori);
   try{
    const anagrafiche=await getLookup('anagrafica_genitori');
    const ordinate=[...anagrafiche].sort((a,b)=>formatLabel('anagrafica_genitori',a).localeCompare(formatLabel('anagrafica_genitori',b),'it'));
-   if(anagrafiche.length>=500)notaGenitori.textContent='Attenzione: l’elenco mostra solo i primi 500 genitori. Per altri collegamenti usa la sezione Collega genitori e atleti.';
+   if(anagrafiche.length>=500)notaGenitori.textContent='Elenco parziale (500 genitori). Usa Collega genitori e atleti.';
    for(const scelta of selezioni){
     for(const genitore of ordinate){
      const op=document.createElement('option');
@@ -3742,7 +3748,7 @@ async function buildForm(t,record){
     selezioni[0].dataset.precedenti=JSON.stringify(associazioni.map(x=>x.genitore_anagrafica_id));
     if(associazioni.length>2){
      selezioni.forEach(c=>c.disabled=true);
-     notaGenitori.textContent='Questo atleta ha oltre due genitori/tutori associati. Gestiscili in Collega genitori e atleti; le associazioni non saranno modificate da questa scheda.';
+     notaGenitori.textContent='Più di due tutori: usa Collega genitori e atleti.';
     }else{
      for(let i=0;i<associazioni.length;i++){
       const id=associazioni[i].genitore_anagrafica_id;
@@ -3764,7 +3770,7 @@ async function buildForm(t,record){
  if(t==='atleti'&&role==='segreteria')await mostraCreditiAtleta7(area,record);
  if(t==='atleti'&&role==='segreteria'&&record?.id&&atletaPagina7){
   const danger=text('section','','wide7');danger.style.cssText='grid-column:1/-1;border-top:1px solid #e6c6ce;margin-top:18px;padding-top:16px';
-  danger.append(text('h3','Eliminazione atleta'),text('p','Solo per schede errate. Gli atleti con storico sportivo, certificati, dotazioni o account personale sono protetti.','muted7'));
+  danger.append(text('h3','Eliminazione atleta'),text('p','Solo schede errate senza storico o account.','muted7'));
   const del=text('button','Elimina atleta','cellBtn7 danger');del.type='button';del.style.cssText='min-height:44px;color:#a5102b;border:1px solid #a5102b;background:#fff';
   del.onclick=()=>void eliminaAtletaErrato7(record,del);danger.append(del);area.append(danger);
  }
@@ -3971,7 +3977,7 @@ function allenatori7ApriModulo(a=null,profiloPreselezionato=''){
  const root=$('table7');
  const form=document.createElement('form');form.id='allenatori7-form';form.className='allenatori7-form';
  form.append(allenatori7El('h3',a?'Modifica allenatore':'Nuovo allenatore'));
- form.append(allenatori7El('p','Seleziona gruppi e atleti assegnati.','muted7'));
+ form.append(allenatori7El('p','','muted7'));
  const grid=allenatori7El('div',null,'allenatori7-fields');
  const campi={};
  for(const [k,l,r,t] of [['nome','Nome',true,'text'],['cognome','Cognome',true,'text'],['telefono','Telefono',false,'tel'],['email','Email',false,'email']]){
@@ -3988,7 +3994,7 @@ function allenatori7ApriModulo(a=null,profiloPreselezionato=''){
  select.value=a?.profilo_id||profiloPreselezionato||'';
  if(a?.profilo_id){select.disabled=true;select.title='Per sicurezza non si cambia l’account collegato dalla modifica ordinaria.';}
  campoProfilo.append(select);
- const info=allenatori7El('small','Salva la scheda e usa il pulsante di invito qui sotto. Le assegnazioni non richiedono un account già attivo.','muted7');
+ const info=allenatori7El('small','','muted7');
  campoProfilo.append(info);grid.append(campoProfilo);form.append(grid);
  const grBox=allenatori7El('div',null,'allenatori7-gruppi');
  grBox.append(allenatori7El('h4','Assegna gruppi completi'));
@@ -4003,7 +4009,7 @@ function allenatori7ApriModulo(a=null,profiloPreselezionato=''){
  }
  form.append(grBox);
  const singoli=allenatori7El('div',null,'allenatori7-gruppi');
- singoli.append(allenatori7El('h4','Assegna singoli atleti (qualsiasi pacchetto)'));
+ singoli.append(allenatori7El('h4','Atleti individuali'));
  const cerca=document.createElement('input');cerca.type='search';cerca.placeholder='Cerca per nome, cognome o gruppo';cerca.style.gridColumn='1/-1';singoli.append(cerca);
  const athleteChecks=new Map(), athleteLabels=new Map();
  const preAtleti=allenatori7AtletiAttuali(a,a?.profilo_id||select.value);
@@ -4012,7 +4018,7 @@ function allenatori7ApriModulo(a=null,profiloPreselezionato=''){
   athleteChecks.set(x.id,c);athleteLabels.set(x.id,l);l.append(c,allenatori7El('span',allenatori7NomeAtleta(x)));singoli.append(l);
  }
  cerca.oninput=()=>{for(const l of athleteLabels.values())l.style.display=l.textContent.toLowerCase().includes(cerca.value.toLowerCase().trim())?'':'none';};
- singoli.append(allenatori7El('small','Un atleta selezionato anche tramite gruppo compare una sola volta. Le assegnazioni individuali rimangono indipendenti dal gruppo.','muted7'));
+ singoli.append(allenatori7El('small','','muted7'));
  form.append(singoli);
  function preselezionaEsistenti(){
   const presenti=new Set((allenatori7Data.legacy||[]).filter(x=>x.allenatore_id===select.value).map(x=>x.gruppo_id));
@@ -4172,8 +4178,8 @@ function allenatori7Render(){
  const tutti=allenatori7Data.allenatori;
  const filtered=tutti.filter(a=>[a.nome,a.cognome,a.telefono,a.email].some(v=>String(v||'').toLocaleLowerCase('it').includes(needle)));
  $('count7').textContent=filtered.length+' allenator'+(filtered.length===1?'e':'i')+' mostrati';
- if(!tutti.length)root.append(allenatori7El('p','Nessun allenatore in anagrafica. Premi «Nuovo allenatore» per iniziare.','muted7'));
- else if(!filtered.length)root.append(allenatori7El('p','Nessun allenatore corrisponde alla ricerca.','muted7'));
+ if(!tutti.length)root.append(allenatori7El('p','Nessun allenatore.','muted7'));
+ else if(!filtered.length)root.append(allenatori7El('p','Nessun risultato.','muted7'));
  const lista=allenatori7El('div',null,'allenatori7-lista');
  for(const a of filtered.sort((a,b)=>allenatori7Nome(a).localeCompare(allenatori7Nome(b),'it'))){
   lista.append(rosterCoachCard7(a));
@@ -4184,7 +4190,7 @@ function allenatori7Render(){
  if(nonCollegati.length){
   const info=document.createElement('details');info.className='allenatori7-importa';info.dataset.navScreen7='';
   info.append(allenatori7El('summary','Account allenatore già esistenti da collegare ('+nonCollegati.length+')'));
-  info.append(allenatori7El('p','Questi account e le loro vecchie assegnazioni NON vengono modificati finché non crei e salvi una scheda.','muted7'));
+  info.append(allenatori7El('p','','muted7'));
   for(const p of nonCollegati){
    const r=allenatori7El('div',null,'allenatori7-importariga');
    const count=allenatori7Data.legacy.filter(x=>x.allenatore_id===p.id).length;
@@ -4218,7 +4224,7 @@ async function allenatori7Carica(){
   if(serial!==allenatori7Serial||section!==ALLENATORI7_SEZIONE)return;
   allenatori7Data=null;$('count7').textContent='Sezione non disponibile';
   const panel=$('table7');panel.replaceChildren();
-  panel.append(allenatori7El('p','Se non hai ancora installato le tabelle Allenatori, esegui prima il file SQL fornito nello ZIP tramite Supabase → SQL Editor.','muted7'));
+  panel.append(allenatori7El('p','Elenco non disponibile. Contatta la Segreteria.','muted7'));
   panel.append(allenatori7El('p','Dettaglio: '+err.message,'err7'));
   notify('Allenatori non caricati: '+err.message,'error');
  }
@@ -4235,7 +4241,7 @@ function autisti7Modulo(a=null){
  autisti7Pulisci();
  const form=document.createElement('form');form.id='autisti7-form';form.className='allenatori7-form';
  form.append(allenatori7El('h3',a?'Modifica autista':'Nuovo autista'));
- form.append(allenatori7El('p','La scheda viene salvata su Supabase. Per mandare l’email di accesso, vai successivamente su «Invita nuovo utente».','muted7'));
+ form.append(allenatori7El('p','','muted7'));
  const grid=allenatori7El('div',null,'allenatori7-fields');const campi={};
  for(const [key,label,req,type] of [['nome','Nome',true,'text'],['cognome','Cognome',true,'text'],['email','Email per invito',true,'email'],['telefono','Telefono',false,'tel']]){
   const campo=allenatori7Campo(label,a?.[key],req,type);campo.input.name=key;campi[key]=campo.input;grid.append(campo.label);
@@ -4284,8 +4290,8 @@ function autisti7Render(){
  const query=$('search7').value.trim().toLocaleLowerCase('it');
  const shown=autisti7Dati.filter(a=>[a.nome,a.cognome,a.email,a.telefono].some(v=>String(v||'').toLocaleLowerCase('it').includes(query)));
  $('count7').textContent=shown.length+' autist'+(shown.length===1?'a':'i')+' mostrati';
- if(!autisti7Dati.length)root.append(allenatori7El('p','Nessun autista in anagrafica. Usa «Nuovo autista» per iniziare.','muted7'));
- else if(!shown.length)root.append(allenatori7El('p','Nessun autista corrisponde alla ricerca.','muted7'));
+ if(!autisti7Dati.length)root.append(allenatori7El('p','Nessun autista.','muted7'));
+ else if(!shown.length)root.append(allenatori7El('p','Nessun risultato.','muted7'));
  const list=allenatori7El('div',null,'allenatori7-lista');
  for(const a of shown.sort((u,v)=>autisti7Nome(u).localeCompare(autisti7Nome(v),'it'))){
   const card=allenatori7El('article',null,'allenatori7-card');const header=allenatori7El('div',null,'allenatori7-cardhead');
@@ -4315,7 +4321,7 @@ async function autisti7Carica(){
  }catch(err){
   if(serial!==autisti7Serial||section!==AUTISTI7_SEZIONE)return;
   $('count7').textContent='Sezione non disponibile';
-  $('table7').replaceChildren(allenatori7El('p','Per usare questa sezione, esegui prima la SQL «Anagrafica autisti» in Supabase.','muted7'),allenatori7El('p','Dettaglio: '+err.message,'err7'));
+  $('table7').replaceChildren(allenatori7El('p','Elenco non disponibile. Contatta la Segreteria.','muted7'),allenatori7El('p','Dettaglio: '+err.message,'err7'));
   notify('Autisti non caricati: '+err.message,'error');
  }
 }
@@ -4405,7 +4411,7 @@ function calendario7Render(){
  if(calendario7Creazione){
  const form=document.createElement('section');form.className='cal7-panel cal7-edit-screen7';
  form.append(text('h3','Inserisci il calendario stagionale'));
- form.append(text('p','Copia tutte le date del gruppo (una per riga). Le date già presenti per questo gruppo saranno ignorate, non sovrascritte.','muted7'));
+ form.append(text('p','Le date già presenti non vengono modificate.','muted7'));
  const datesLabel=document.createElement('label');datesLabel.className='cal7-field';datesLabel.append(text('strong','Date (GG/MM/AAAA, una per riga)'));
  const dates=document.createElement('textarea');dates.rows=6;dates.placeholder='05/12/2026\n12/12/2026\n19/12/2026';dates.value=d.testoDate;
  dates.oninput=()=>{d.testoDate=dates.value;};datesLabel.append(dates);form.append(datesLabel);
@@ -4431,7 +4437,7 @@ function calendario7Render(){
  const h=text('div','','cal7-heading');h.append(text('h3','Allenamenti del gruppo'));
  const stampa=text('button','🖨️ Stampa / Salva PDF');stampa.type='button';stampa.disabled=!delGruppo.length;stampa.onclick=()=>calendario7Stampa(delGruppo);h.append(stampa);
  box.append(h);
- if(!delGruppo.length){box.append(text('p','Nessun allenamento inserito per il gruppo.','muted7'));return;}
+ if(!delGruppo.length){box.append(text('p','Nessun allenamento.','muted7'));return;}
  const tab=document.createElement('table');tab.className='cal7-table';
  const thead=document.createElement('thead');const tr=document.createElement('tr');
  for(const name of ['Data','Ora','Località','Stato','Operazioni'])tr.append(text('th',name));thead.append(tr);tab.append(thead);
@@ -4450,7 +4456,7 @@ function calendario7Render(){
 
  }
  tab.append(tbody);box.append(tab);
- box.append(text('p','Le date trascorse sono solo consultabili. Le presenze rimangono gestibili dalla scheda “Presenze”.','muted7'));
+ box.append(text('p','','muted7'));
 }
 function calendario7Analizza(){
  const d=calendario7Dati;if(!d?.gruppoId)throw Error('Seleziona prima un gruppo.');
@@ -4651,8 +4657,8 @@ async function notificheApri7(offset=0){
 async function notificheImpostazioni7(){
  const serial=++notificheViewSerial7,uid=notificaAccount7();if(!uid)return;
  const root=notificaPanel7('⚙️ Impostazioni notifiche');root.append(notificaBtn7('← Torna alle notifiche',()=>void notificheApri7()));
- root.append(text('p','Gli avvisi restano nello storico anche con le push disattivate. Le preferenze valgono per tutte le app dello stesso account. Per ricevere le push, abilita le notifiche su questo dispositivo. La consegna è in collaudo.','muted7'));
- if(pushNative7())root.append(notificaBtn7('Abilita notifiche su questo telefono',()=>pushRequest7(true)));else root.append(text('p','Le push sono in collaudo sulle nuove app Android.','muted7'));
+ root.append(text('p','Le preferenze valgono per tutte le app dell’account.','muted7'));
+ if(pushNative7())root.append(notificaBtn7('Abilita notifiche su questo telefono',()=>pushRequest7(true)));else root.append(text('p','Notifiche push disponibili nell’app Android.','muted7'));
  const form=document.createElement('form');root.append(form);form.append(text('p','Caricamento…'));
  try{
  const rows=await notificheReq7('preferenze_notifiche_7k',{select:'push_attive,categorie_disattivate,silenzio_da,silenzio_a'});
@@ -4689,7 +4695,7 @@ async function logOut(){
  try{if(session?.access_token)await rawReq('/auth/v1/logout',{method:'POST'})}catch{}
  storeSession(null);$('rememberSession7').checked=false;role=null;authorizedRoles7=[];rows7=[];lookups.clear();displayLookups.clear();show('app7',false);show('loginBox7');$('password7').value='';notify('Disconnessione effettuata.','good');
 }
-if(APP_VARIANT_7K){$('loginBox7').querySelector('h2').textContent='Accedi a '+APP_VARIANT_7K.name;$('loginBox7').querySelector('.muted7').textContent=APP_VARIANT_7K.desc;$('app7').querySelector('h1').textContent=APP_VARIANT_7K.name;}
+if(APP_VARIANT_7K){$('loginBox7').querySelector('h2').textContent='Accedi a '+APP_VARIANT_7K.name;$('app7').querySelector('h1').textContent=APP_VARIANT_7K.name;}
 $('loginForm7').onsubmit=logIn;
 (()=>{const input=$('password7'),button=$('passwordToggle7');const setVisible=visible=>{input.type=visible?'text':'password';button.textContent=visible?'👁 Nascondi':'👁 Mostra';button.setAttribute('aria-label',visible?'Nascondi password':'Mostra password');};button.addEventListener('click',()=>setVisible(input.type==='password'));$('loginForm7').addEventListener('submit',()=>setVisible(false),true);window.addEventListener('pagehide',()=>setVisible(false));})();
 $('logout7').onclick=()=>void logOut();
