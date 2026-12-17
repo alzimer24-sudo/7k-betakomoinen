@@ -1081,7 +1081,7 @@ const PACCHETTI_STORICI7=new Set(['pacchetti_uscite','crediti_uscite','uscite_ut
 function moduloEconomico7(k){return ECONOMIA_MODULI7.has(k)||PACCHETTI_STORICI7.has(k)||/^Quote e /.test(SCHEMA[k]?.group||'');}
 function legalModules(){return Object.entries(SCHEMA).filter(([k,m])=>!moduloEconomico7(k)&&m.read.includes(role)).sort((a,b)=>a[1].group.localeCompare(b[1].group,'it')||a[1].label.localeCompare(b[1].label,'it'))}
 function canCreate(m){return m.write.includes(role) && !m.view;}
-function canEdit(t){return !(role==='allenatore'&&t==='allenamenti') && SCHEMA[t].write.includes(role) && !SCHEMA[t].view && !['letture_comunicazioni'].includes(t) && !(role==='genitore'&&t==='prenotazioni_pulmini');}
+function canEdit(t){return SCHEMA[t].write.includes(role) && !SCHEMA[t].view && !['letture_comunicazioni'].includes(t) && !(role==='genitore'&&t==='prenotazioni_pulmini');}
 function canDelete(t){return role==='segreteria' && SCHEMA[t].write.includes(role) && !['stagioni','profili','letture_comunicazioni'].includes(t);}
 function fieldTitle(f){if(f==='uscite_previste')return 'Uscite allenamenti previste per atleta';if(f==='genitore_anagrafica_id')return 'Genitore';if(f==='comune_residenza')return 'Comune di residenza';if(f==='anno_nascita')return 'Anno di nascita';if(f==='quota_corso')return 'Quota corso (€)';if(f==='quota_trasporto')return 'Quota trasporto stagionale (€)';if(f==='usa_trasporto')return 'Usa il trasporto stagionale?';if(f==='ora_ritrovo')return 'Ora di ritrovo (diversa dalla partenza)';return f.replace(/_id$/,'').replace(/_/g,' ').replace(/\b\w/g,x=>x.toUpperCase())}
 function fieldDescription(t,f){const map={'gruppi.uscite_previste':'Dotazione stagionale del gruppo, applicata agli atleti senza una dotazione individuale. Le trasferte extra sono escluse.','stagioni.archiviata':'Archiviare una stagione blocca le modifiche secondo le regole del database.',
@@ -2631,6 +2631,10 @@ if(key==='risposte_allenamenti' && role==='genitore'){
     if(id!==loadSerial||section!==key)return;
     data.forEach(g=>{g._figli=legami.filter(l=>l.genitore_anagrafica_id===g.id).map(l=>atleti.find(a=>a.id===l.atleta_id)).filter(Boolean).map(a=>formatLabel('atleti',a)).join(' · ');});
    }
+   if(key==='allenamenti'&&role==='allenatore'){
+     try{displayLookups.set('allenatori_gruppi',await rest('allenatori_gruppi',{filter:readQuery({select:'gruppo_id,allenatore_id',allenatore_id:'eq.'+session.user.id,limit:'1000'})}));}catch(e){displayLookups.delete('allenatori_gruppi');}
+     if(id!==loadSerial||section!==key)return;
+   }
    rows7=data;
    if(key==='stato_rate'){
      await statoRate7CaricaNomi(data);
@@ -3008,7 +3012,7 @@ row.append(td)}
 if(t==='atleti'&&role!=='segreteria'){const pacchetti=displayLookups.get('pacchetti_uscite');const totale=pacchetti?pacchetti.filter(p=>p.atleta_id===rec.id).reduce((somma,p)=>somma+Number(p.uscite_acquistate||0),0):'—';row.append(text('td',totale));}
                             if(canEdit(t)||canDelete(t)){
    const td=document.createElement('td');
-   if(canEdit(t)&&m.pk.length===1&&!(t==='allenamenti'&&rec.data<calendario7Oggi())){const edit=text('button',t==='atleti'&&role==='segreteria'?'Apri scheda':'Modifica','cellBtn7');edit.type='button';edit.onclick=()=>t==='atleti'&&role==='segreteria'?void apriSchedaAtleta7(rec):void buildForm(t,rec);td.append(edit)}
+   if(canEdit(t)&&m.pk.length===1&&!(t==='allenamenti'&&rec.data<calendario7Oggi())&&!(t==='allenamenti'&&role==='allenatore'&&!assignedGroups7().has(rec.gruppo_id))){const edit=text('button',t==='atleti'&&role==='segreteria'?'Apri scheda':'Modifica','cellBtn7');edit.type='button';edit.onclick=()=>t==='atleti'&&role==='segreteria'?void apriSchedaAtleta7(rec):void buildForm(t,rec);td.append(edit)}
    if(canDelete(t)&&!(t==='atleti'&&role==='segreteria')&&!(t==='allenamenti'&&rec.data<calendario7Oggi())){const del=text('button','Elimina','cellBtn7 danger');del.type='button';del.onclick=()=>void deleteRecord(t,rec);td.append(del)}
    row.append(td);
   }
@@ -3904,6 +3908,7 @@ async function apriModificaGruppo7(record){
 async function buildForm(t,record){
  schedaUnica7=null;
  if(t==='allenamenti' && record?.data<calendario7Oggi()){notify('Un allenamento passato non può essere modificato.','error');return;}
+ if(t==='allenamenti'&&role==='allenatore'&&record&&!assignedGroups7().has(record.gruppo_id)){notify('Puoi modificare solo gli allenamenti dei gruppi assegnati.','error');return;}
  if(!canCreate(SCHEMA[t]))return;
  currentEdit=record;const outer=$('createDetails7');outer.open=!!record||(t==='atleti'&&role==='segreteria'&&atletaPagina7)||(t==='anagrafica_genitori'&&role==='segreteria'&&genitoreCaricamento7);
  const area=$('fieldGrid7');area.replaceChildren();formInputs.clear();
@@ -4120,6 +4125,7 @@ async function saveRecord(event){
    if(payload.uscite_previste!==null&&payload.uscite_previste!==undefined&&(!Number.isInteger(payload.uscite_previste)||payload.uscite_previste<0||payload.uscite_previste>100000))throw Error('Inserisci un numero intero di uscite da 0 a 100000.');
   }
   if(t==='allenamenti' && ((currentEdit?.data||'')<calendario7Oggi() && !!currentEdit || (payload.data||'')<calendario7Oggi()))throw Error('Un allenamento passato non può essere inserito o modificato.');
+  if(t==='allenamenti'&&role==='allenatore'&&currentEdit){if(!assignedGroups7().has(currentEdit.gruppo_id)||!assignedGroups7().has(payload.gruppo_id))throw Error('Puoi modificare solo gli allenamenti dei gruppi assegnati.');}
 
   // Prima del salvataggio: non ammettere lo stesso genitore in entrambe le caselle.
   if(t==='atleti'&&role==='segreteria'){
