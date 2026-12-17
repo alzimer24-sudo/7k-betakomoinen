@@ -621,6 +621,7 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 #app7 .sidebar7 #nav7 .menuEntry7{min-height:52px;padding:9px 7px}
 @media(max-width:760px){#app7 .sidebar7 #nav7.menuSemplice7{grid-template-columns:repeat(2,minmax(0,1fr))}#app7 .sidebar7 #nav7 .menuTile7{min-height:74px;font-size:14px}}
 </style><style id="navigazione-unica-7k">
+body:has(#notificheDialog7[open]) #app7{visibility:hidden}
 #app7 .layout7{display:block!important;grid-template-columns:1fr!important}
 #app7.nav-menu7 #workspace7{display:none!important}
 #app7.nav-content7 #workspace7{width:100%;min-width:0}
@@ -631,15 +632,18 @@ button:focus-visible, summary:focus-visible { outline: 3px solid #bd1231; outlin
 #app7 #allenamenti7-tabs{display:none!important}
 #app7 #moduleBox7:has(>#createDetails7[open]:not(.hide7))>#listTools7,
 #app7 #moduleBox7:has(>#createDetails7[open]:not(.hide7))>#table7,
-#app7 #moduleBox7:has(>#createDetails7[open]:not(.hide7))>#limitNotice7{display:none!important}
+#app7 #moduleBox7:has(>#createDetails7[open]:not(.hide7)) #reloadModule7{display:none!important}
 #app7 #moduleBox7:has(>#createDetails7[open]:not(.hide7))>#createDetails7>summary{display:none}
 #table7:has(>#allenatori7-form)>:not(#allenatori7-form),
 #table7:has(>#autisti7-form)>:not(#autisti7-form){display:none!important}
 #moduleBox7:has(#allenatori7-form,#autisti7-form) #listTools7,
-#moduleBox7:has(#allenatori7-form,#autisti7-form) #limitNotice7{display:none!important}
+#moduleBox7:has(#allenatori7-form,#autisti7-form) #reloadModule7{display:none!important}
 #app7 .allenatori7-lista:has(>.roster-coach7[open])>.roster-coach7:not([open]){display:none!important}
 #app7 #table7:has(.roster-coach7[open]):not(:has(#allenatori7-form))>:not(.allenatori7-lista){display:none!important}
 #moduleBox7:has(.roster-coach7[open]) #listTools7{display:none!important}
+#app7 .allenatori7-lista:has(>.roster-coach7[open]){grid-template-columns:1fr}
+#table7:has(.account-editor7) > :not(.anagrafiche-advanced7),#table7:has(.account-editor7) .anagrafiche-advanced7 > :not(.account-editor7),#moduleBox7:has(.account-editor7) #listTools7,#moduleBox7:has(.account-editor7) #reloadModule7{display:none!important}
+#moduleBox7:has(.cal7-edit-screen7) #listTools7,#moduleBox7:has(.cal7-edit-screen7) #reloadModule7{display:none!important}
 #app7 table tbody>tr:nth-child(odd):not(:has(th))>td,#app7 .atleti-app-list7>li:nth-child(odd),#app7 .allenatori7-lista>.allenatori7-card:nth-child(odd),#table7>section.stat7:nth-of-type(odd){background:#fce8ee!important}
 #app7 table tbody>tr:nth-child(even):not(:has(th))>td,#app7 .atleti-app-list7>li:nth-child(even),#app7 .allenatori7-lista>.allenatori7-card:nth-child(even),#table7>section.stat7:nth-of-type(even){background:#fff!important}
 #app7 #table7 ul:not([class])>li:nth-child(odd){background:#fce8ee}
@@ -908,11 +912,16 @@ async function navBack7(){
    if(confirm('Tornare all’elenco senza salvare le modifiche?'))$('cancelForm7').click();
    return;
   }
-  const form=$('allenatori7-form')||$('autisti7-form');
+  const form=$('allenatori7-form')||$('autisti7-form')||$('table7').querySelector('.account-editor7');
   if(form){
    if((section==='allenatori_schede7'&&allenatori7Busy)||(section==='autisti_schede7'&&autisti7Busy))return;
    const cancel=[...form.querySelectorAll('button')].find(b=>/annulla/i.test(b.textContent));
-   if(cancel&&confirm('Tornare all’elenco senza salvare le modifiche?'))cancel.click();
+   if(cancel&&!form.querySelector('button[type=submit]:disabled')&&confirm('Tornare all’elenco senza salvare le modifiche?'))cancel.click();
+   return;
+  }
+  if(section==='calendario_stagionale7'&&(calendario7Editing||calendario7Creazione)){
+   if(calendario7Saving)return;
+   if(confirm('Tornare all’elenco?')){calendario7Editing=null;calendario7Creazione=false;calendario7Render();}
    return;
   }
   const roster=$('table7').querySelector('.roster-coach7[open]');
@@ -989,7 +998,7 @@ function renderNav(){
  }
  function main(){
   menuCategoria7='';nav.replaceChildren();nav.classList.remove('menuSub7');
-  nav.append(tile('⌂','Riepilogo',async()=>{menuCategoria7='';await openSection('dashboard');navScreenSet7('content');},false));
+  nav.append(tile('⌂','Riepilogo',()=>{menuCategoria7='';void openSection('dashboard');navScreenSet7('content');},false));
   for(const group of groups){
    nav.append(tile(group.icon,group.label,()=>{
     if(group.items.length===1){menuCategoria7='';group.items[0].action();return;}
@@ -4284,7 +4293,7 @@ async function autisti7Carica(){
 /* 7K Racing — Calendario stagionale per gruppo. Riutilizza public.allenamenti. */
 const calendario7Oggi=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const calendario7FormatDate=d=>d?String(d).slice(0,10).split('-').reverse().join('/'):'—';
-let calendario7Dati=null,calendario7Editing=null,calendario7Serial=0,calendario7Saving=false;
+let calendario7Dati=null,calendario7Editing=null,calendario7Serial=0,calendario7Saving=false,calendario7Creazione=false;
 const calendario7Esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 function calendario7Input(label,type,value,required=false){
  const l=document.createElement('label');l.className='cal7-field';l.append(text('span',label));
@@ -4358,7 +4367,13 @@ function calendario7Render(){
  const today=calendario7Oggi();const passati=delGruppo.filter(a=>a.data<today).length;
  $('count7').textContent=`${delGruppo.length} allenamenti · ${passati} passati (bloccati) · ${delGruppo.length-passati} oggi o futuri`;
  if(d.allenamenti.length>=5000){$('limitNotice7').textContent='Attenzione: archivio di allenamenti limitato a 5000 righe: la creazione in blocco è disabilitata per evitare duplicati.';}
- const form=document.createElement('section');form.className='cal7-panel';
+ if(calendario7Editing){
+  const edited=delGruppo.find(a=>a.id===calendario7Editing&&a.data>=today);
+  if(edited){const edit=calendario7FormModifica(edited);edit.classList.add('cal7-edit-screen7');box.replaceChildren(edit);return;}
+  calendario7Editing=null;
+ }
+ if(calendario7Creazione){
+ const form=document.createElement('section');form.className='cal7-panel cal7-edit-screen7';
  form.append(text('h3','Inserisci il calendario stagionale'));
  form.append(text('p','Copia tutte le date del gruppo (una per riga). Le date già presenti per questo gruppo saranno ignorate, non sovrascritte.','muted7'));
  const datesLabel=document.createElement('label');datesLabel.className='cal7-field';datesLabel.append(text('strong','Date (GG/MM/AAAA, una per riga)'));
@@ -4370,7 +4385,7 @@ function calendario7Render(){
  time.input.oninput=()=>{d.ora=time.input.value;};place.input.oninput=()=>{d.luogo=place.input.value;};notes.input.oninput=()=>{d.note=notes.input.value;};
  meta.append(time.wrap,place.wrap,notes.wrap);form.append(meta);
  const azioni=text('div','','cal7-actions');const anteprima=text('button','Controlla date','');anteprima.type='button';
- const salva=text('button','Salva tutte le date su Supabase','red7');salva.type='button';
+ const salva=text('button','Salva tutte le date','red7');salva.type='button';
  salva.disabled=d.allenamenti.length>=5000;
  const riepilogo=text('div','','cal7-preview');
  anteprima.onclick=()=>{
@@ -4379,7 +4394,10 @@ function calendario7Render(){
   catch(e){riepilogo.textContent=e.message;riepilogo.className='cal7-preview cal7-warning';}
  };
  salva.onclick=()=>void calendario7Crea(salva,riepilogo);
- azioni.append(anteprima,salva);form.append(azioni,riepilogo);box.append(form);
+ const indietro=text('button','Annulla');indietro.type='button';indietro.onclick=()=>{if(!calendario7Saving&&confirm('Tornare all’elenco?')){calendario7Creazione=false;calendario7Render();}};
+ azioni.append(anteprima,salva,indietro);form.append(azioni,riepilogo);box.append(form);return;
+ }
+ const nuovo=text('button','＋ Inserisci calendario','red7');nuovo.type='button';nuovo.onclick=()=>{calendario7Creazione=true;calendario7Render();};box.append(nuovo);
  const h=text('div','','cal7-heading');h.append(text('h3','Allenamenti del gruppo'));
  const stampa=text('button','🖨️ Stampa / Salva PDF');stampa.type='button';stampa.disabled=!delGruppo.length;stampa.onclick=()=>calendario7Stampa(delGruppo);h.append(stampa);
  box.append(h);
@@ -4399,7 +4417,7 @@ function calendario7Render(){
    op.append(mod,del);
   }
   row.append(op);tbody.append(row);
-  if(calendario7Editing===a.id&&!locked){const detail=document.createElement('tr');const cell=document.createElement('td');cell.colSpan=5;cell.append(calendario7FormModifica(a));detail.append(cell);tbody.append(detail);}
+
  }
  tab.append(tbody);box.append(tab);
  box.append(text('p','Le date trascorse sono solo consultabili. Le presenze rimangono gestibili dalla scheda “Presenze”.','muted7'));
@@ -4434,7 +4452,7 @@ async function calendario7Crea(btn,info){
   const salvati=await rest('allenamenti',{method:'POST',body});
   if(!Array.isArray(salvati)||salvati.length!==body.length)throw Error('Risposta incompleta del database: controlla prima di ripetere l’inserimento.');
   notify(`Creati ${salvati.length} allenamenti per il gruppo. Le altre date sono state conservate.`, 'good');
-  await calendario7Carica({stagioneId:d.stagioneId,gruppoId:d.gruppoId,testoDate:'',ora:d.ora,luogo:d.luogo,note:d.note});
+  calendario7Creazione=false;await calendario7Carica({stagioneId:d.stagioneId,gruppoId:d.gruppoId,testoDate:'',ora:d.ora,luogo:d.luogo,note:d.note});
  }catch(e){info.textContent='Operazione non completata: '+e.message;info.className='cal7-preview cal7-warning';notify('Calendario: '+e.message,'error');}
  finally{calendario7Saving=false;if(btn.isConnected)btn.disabled=false;}
 }
@@ -4506,7 +4524,7 @@ let notificheTimer7=null,notificheBusy7=false,notificheViewSerial7=0;
 const notificheDialog7=document.createElement('dialog');
 notificheDialog7.id='notificheDialog7';
 notificheDialog7.style.cssText='width:min(94vw,620px);max-height:86dvh;overflow:auto;border:1px solid #aaa;border-radius:12px;padding:18px;background:var(--panel,#fff);color:var(--text,#222);';
-document.body.append(notificheDialog7);
+document.body.append(notificheDialog7);notificheDialog7.id='notificheDialog7';
 function notificaBtn7(label,fn){const b=text('button',label);b.type='button';b.onclick=fn;return b;}
 function notificaAccount7(){return session?.user?.id||null}
 function soloContatoriSegreteria7(){return role==='segreteria'||APP_ID_7K==='segreteria'}
@@ -4560,7 +4578,7 @@ function notificheStart7(){
  void notificheBadge7();pushRequest7();notificheTimer7=setInterval(()=>{void notificheBadge7();if(!document.hidden&&!pushToken7)pushRequest7();},45000);
 }
 function notificaPanel7(titolo){
- notificheDialog7.replaceChildren();const bar=text('div','','actions7');bar.style.justifyContent='space-between';bar.append(text('h2',titolo),notificaBtn7('Chiudi',()=>notificheDialog7.close()));notificheDialog7.append(bar);
+ notificheDialog7.replaceChildren();const bar=text('div','','actions7');bar.style.justifyContent='space-between';bar.append(text('h2',titolo),notificaBtn7('← Indietro',()=>notificheDialog7.close()));notificheDialog7.append(bar);
  if(!notificheDialog7.open)notificheDialog7.showModal();
  return notificheDialog7;
 }
