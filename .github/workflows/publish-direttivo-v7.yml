@@ -1,0 +1,53 @@
+name: Pubblica 7K Direttivo Android 1.4.1
+on:
+  push:
+    branches:
+      - android-direttivo-v7
+    paths:
+      - 'release-assets/**'
+      - '.github/workflows/publish-direttivo-v7.yml'
+permissions:
+  contents: read
+concurrency:
+  group: 7k-direttivo-v7-publication
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'alzimer24-sudo/7k-betakomoinen' && github.event.repository.private == false && github.ref == 'refs/heads/android-direttivo-v7'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify the independently checked APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 2
+          echo '2be42dfc7dc083524cf07a5c8b92712d459ec37b1ee85d7c37f08c40ec8a9f23  7K-Direttivo.apk' | sha256sum -c
+          sha256sum -c SHA256SUMS.txt
+      - name: Upload a draft release, verify download and publish without changing latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release-assets
+          tag=direttivo-v7
+          target=43460c15c88052408f4eaf2b9e93ecb7f341c8a2
+          test "$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)" = "$target"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "android-v5"
+          if gh release view "$tag" >/dev/null 2>&1; then echo 'Release gia esistente: interrompo senza modificarla.'; exit 1; fi
+          gh release create "$tag" 7K-Direttivo.apk SHA256SUMS.txt --target "$target" --draft --title '7K Direttivo 1.4.1 – Icona bianca e rossa' --notes 'Nuova icona con fondo bianco e simbolo 7K rosso. Stessa firma definitiva, credenziali e autorizzazioni invariate. Installabile come aggiornamento della versione precedente.'
+          gh release view "$tag" --json isDraft,assets,tagName | jq -e '.isDraft and .tagName=="direttivo-v7" and (.assets | length)==2' >/dev/null
+          mkdir -p "$RUNNER_TEMP/7k-remote-check"
+          gh release download "$tag" --pattern '*' --dir "$RUNNER_TEMP/7k-remote-check"
+          (cd "$RUNNER_TEMP/7k-remote-check" && echo '2be42dfc7dc083524cf07a5c8b92712d459ec37b1ee85d7c37f08c40ec8a9f23  7K-Direttivo.apk' | sha256sum -c && sha256sum -c SHA256SUMS.txt)
+          gh release edit "$tag" --draft=false --latest=false
+          gh release view "$tag" --json isDraft,tagName,assets | jq -e '(.isDraft|not) and .tagName=="direttivo-v7" and (.assets|length)==2' >/dev/null
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "android-v5"
